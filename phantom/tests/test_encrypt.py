@@ -1,0 +1,89 @@
+import os
+import pytest
+from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes, encrypt_stream, decrypt_stream, AuthenticationError
+from phantom.core.crypto.keys import generate_keypair, PhantomKeyPair
+from phantom.core.crypto.kdf import derive_key
+from phantom.core.crypto.signatures import sign, verify
+
+
+KEY = os.urandom(32)
+
+# encrypt/decrypt
+def test_roundtrip():
+    pt = b"Hello World"
+    nonce, ct = encrypt_bytes(KEY, pt)
+    assert decrypt_bytes(KEY, nonce, ct) == pt
+
+def test_tamper_ciphertext():
+    nonce, ct = encrypt_bytes(KEY, b"Hello World")
+    tampered = ct[:-1] + bytes([ct[-1] ^ 0xFF])
+    with pytest.raises(AuthenticationError):
+        decrypt_bytes(KEY, nonce, tampered)
+
+def test_tamper_nonce():
+    nonce, ct = encrypt_bytes(KEY, b"Hello World")
+    bad_nonce = bytes([nonce[0] ^ 0x01]) + nonce[1:]
+    with pytest.raises(AuthenticationError):
+        decrypt_bytes(KEY, bad_nonce, ct)
+
+def test_stream_roundtrip():
+    data = os.urandom(200_000)
+    chunks = encrypt_stream(KEY, data)
+    assert decrypt_stream(KEY, chunks) == data
+
+def test_stream_empty():
+    chunks = encrypt_stream(KEY, b"")
+    assert decrypt_stream(KEY, chunks) == b""
+
+# KDF
+def test_kdf_deterministic():
+    k1 = derive_key(b"secret", b"salt")
+    k2 = derive_key(b"secret", b"salt")
+    assert k1 == k2 and len(k1) == 32
+
+def test_kdf_different_salts():
+    k1 = derive_key(b"secret", b"salt1")
+    k2 = derive_key(b"secret", b"salt2")
+    assert k1 != k2
+
+# Keypair
+def test_keypair_generate():
+    kp = generate_keypair(128)
+    assert len(kp.x25519_public_bytes) == 32
+    assert len(kp.ed25519_public_bytes) == 32
+    assert kp.biography.verify_commitment()
+
+def test_keypair_serialize_roundtrip():
+    kp = generate_keypair(128)
+    kp2 = PhantomKeyPair.deserialize(kp.serialize())
+    assert kp2.x25519_public_bytes == kp.x25519_public_bytes
+    assert kp2.ed25519_public_bytes == kp.ed25519_public_bytes
+    assert kp2.biography.commitment == kp.biography.commitment
+
+# Signatures
+def test_sign_verify():
+    kp = generate_keypair(128)
+    msg = b"test message"
+    sig = sign(kp.ed25519_private, msg)
+    assert verify(kp.ed25519_private.public_key(), msg, sig)
+
+def test_verify_wrong_key():
+    kp1 = generate_keypair(128)
+    kp2 = generate_keypair(128)
+    sig = sign(kp1.ed25519_private, b"msg")
+    assert not verify(kp2.ed25519_private.public_key(), b"msg", sig)
+
+def test_verify_tampered_msg():
+    kp = generate_keypair(128)
+    sig = sign(kp.ed25519_private, b"msg")
+    assert not verify(kp.ed25519_private.public_key(), b"tampered", sig)
+
+# Biography-linked KDF
+def test_biography_tamper_changes_derived_key():
+    kp = generate_keypair(128)
+    shared = os.urandom(32)
+    k1 = derive_key(shared, kp.biography.commitment)
+    # tamper biography commitment
+    fake_commitment = bytes([b ^ 0xFF for b in kp.biography.commitment])
+    k2 = derive_key(shared, fake_commitment)
+    assert k1 != k2
