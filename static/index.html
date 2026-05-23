@@ -326,6 +326,13 @@ input,textarea{font-family:'Inter',sans-serif}
 .hex-truncated.expanded .hex-full{display:inline}
 .hex-expand-btn{font-size:10px;color:var(--accent);margin-left:4px;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap}
 .hex-expand-btn:hover{text-decoration:underline}
+.recipient-row{margin-bottom:8px}
+.recipient-row .field{margin-bottom:8px}
+.recipient-row .field:last-child{margin-bottom:0}
+.recipients-actions{display:flex;gap:8px;margin-top:8px}
+.recipient-divider{margin:12px 0;border-color:#333}
+#remove-last-recipient{display:none}
+#remove-last-recipient.visible{display:inline-flex}
 </style>
 </head>
 <body>
@@ -534,13 +541,23 @@ input,textarea{font-family:'Inter',sans-serif}
           </div>
 
           <div class="field">
-            <span class="field-label">Recipient X25519 Public Key (64 hex chars)</span>
-            <input class="input mono" type="text" id="enc-recipient-pub" placeholder="a3f9b2c1d4e5f6a7b8c9d0e1f2a3b4c5...">
-          </div>
-
-          <div class="field">
-            <span class="field-label">Biography Commitment (64 hex chars)</span>
-            <input class="input mono" type="text" id="enc-bio-commitment" placeholder="SHA-3-256 of recipient biography...">
+            <span class="field-label">Recipients</span>
+            <div id="recipients-container">
+              <div class="recipient-row" data-idx="0">
+                <div class="field">
+                  <span class="field-label">Recipient 1 X25519 Public Key (64 hex chars)</span>
+                  <input class="input mono" type="text" id="enc-recipient-pub" placeholder="a3f9b2c1d4e5f6a7b8c9d0e1f2a3b4c5...">
+                </div>
+                <div class="field">
+                  <span class="field-label">Recipient 1 Biography Commitment (64 hex chars)</span>
+                  <input class="input mono" type="text" id="enc-bio-commitment" placeholder="SHA-3-256 of recipient biography...">
+                </div>
+              </div>
+            </div>
+            <div class="recipients-actions">
+              <button type="button" class="btn btn-secondary" onclick="addRecipient()">+ Add Recipient</button>
+              <button type="button" class="btn btn-link" id="remove-last-recipient" onclick="removeLastRecipient()">Remove last</button>
+            </div>
           </div>
 
           <button class="btn btn-primary btn-full" id="enc-btn" onclick="encryptFile()">⚡ Encrypt File</button>
@@ -2800,6 +2817,30 @@ function init() {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+// Multi-recipient UI
+let _recipientCount = 1;
+function addRecipient() {
+  const idx = _recipientCount++;
+  const container = document.getElementById('recipients-container');
+  const div = document.createElement('div');
+  div.className = 'recipient-row';
+  div.dataset.idx = idx;
+  div.innerHTML =
+    '<hr class="recipient-divider">' +
+    '<div class="field"><span class="field-label">Recipient ' + (idx+1) + ' X25519 Public Key (64 hex chars)</span>' +
+    '<input class="input mono" type="text" id="enc-recipient-pub-' + idx + '" placeholder="64 hex chars"></div>' +
+    '<div class="field"><span class="field-label">Recipient ' + (idx+1) + ' Biography Commitment (64 hex chars)</span>' +
+    '<input class="input mono" type="text" id="enc-bio-commit-' + idx + '" placeholder="64 hex chars"></div>';
+  container.appendChild(div);
+  document.getElementById('remove-last-recipient').classList.add('visible');
+}
+function removeLastRecipient() {
+  const container = document.getElementById('recipients-container');
+  const rows = container.querySelectorAll('.recipient-row');
+  if (rows.length > 1) { rows[rows.length-1].remove(); _recipientCount--; }
+  if (_recipientCount <= 1) document.getElementById('remove-last-recipient').classList.remove('visible');
+}
 </script>
 </body>
 </html>

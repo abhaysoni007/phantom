@@ -333,6 +333,68 @@ async def encrypt_file_endpoint(
 
 
 # ---------------------------------------------------------------------------
+# POST /api/encrypt/multi
+# ---------------------------------------------------------------------------
+
+@app.post("/api/encrypt/multi")
+async def encrypt_multi_endpoint(
+    file: UploadFile = File(...),
+    recipients_json: str = Form(...),
+    sender_key: UploadFile = File(...),
+    passphrase: str = Form(default=""),
+):
+    """recipients_json: JSON array of {pubkey_x25519: hex, biography_commitment: hex}"""
+    import json as _json
+    from phantom.core.protocol.multirecipient import encrypt_multi as _encrypt_multi
+
+    try:
+        plaintext = await file.read()
+        sender_key_bytes = await sender_key.read()
+    except Exception as e:
+        raise HTTPException(400, f"File read error: {e}")
+
+    try:
+        pp = passphrase if passphrase else None
+        sender_kp = PhantomKeyPair.deserialize(sender_key_bytes, passphrase=pp)
+    except KeyDecryptionError as e:
+        raise HTTPException(401, str(e))
+    except Exception as e:
+        raise HTTPException(400, f"Invalid sender key: {e}")
+
+    try:
+        recs_raw = _json.loads(recipients_json)
+        recipients = []
+        for r in recs_raw:
+            pub = bytes.fromhex(r["pubkey_x25519"])
+            commit = bytes.fromhex(r["biography_commitment"])
+            if len(pub) != 32:
+                raise ValueError("pubkey_x25519 must be 32 bytes")
+            if len(commit) != 32:
+                raise ValueError("biography_commitment must be 32 bytes")
+            recipients.append((pub, commit))
+    except Exception as e:
+        raise HTTPException(400, f"Invalid recipients: {e}")
+
+    if not recipients:
+        raise HTTPException(400, "At least one recipient required")
+
+    try:
+        loop = asyncio.get_event_loop()
+        envelope = await loop.run_in_executor(
+            None, lambda: _encrypt_multi(plaintext, recipients, sender_kp.ed25519_private)
+        )
+    except Exception as e:
+        raise HTTPException(500, f"Encryption failed: {e}")
+
+    out_name = (file.filename or "file") + ".phantom-multi"
+    return Response(
+        content=envelope,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{out_name}"'},
+    )
+
+
+# ---------------------------------------------------------------------------
 # POST /api/decrypt
 # ---------------------------------------------------------------------------
 
