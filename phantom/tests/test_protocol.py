@@ -17,7 +17,8 @@ def test_encrypt_decrypt_roundtrip():
     sender, recipient = make_kp(), make_kp()
     pt = b"Hello World"
     ct = encrypt_file(pt, recipient, sender)
-    assert decrypt_file(ct, recipient, sender.ed25519_public_bytes) == pt
+    recovered, _ = decrypt_file(ct, recipient, sender.ed25519_public_bytes)
+    assert recovered == pt
 
 def test_magic_bytes():
     sender, recipient = make_kp(), make_kp()
@@ -41,7 +42,8 @@ def test_1mb_roundtrip():
     sender, recipient = make_kp(), make_kp()
     data = os.urandom(1024 * 1024)
     ct = encrypt_file(data, recipient, sender)
-    assert decrypt_file(ct, recipient, sender.ed25519_public_bytes) == data
+    recovered, _ = decrypt_file(ct, recipient, sender.ed25519_public_bytes)
+    assert recovered == data
 
 # Biography verify
 def test_biography_reject_bad_commitment():

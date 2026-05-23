@@ -138,7 +138,7 @@ def test_full_phantom_file_roundtrip():
     recipient = generate_keypair(128)
     plaintext = os.urandom(100_000)
     phantom_bytes = encrypt_file(plaintext, recipient, sender)
-    recovered = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
+    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
     assert recovered == plaintext
 
 

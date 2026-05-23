@@ -40,7 +40,8 @@ git clone https://github.com/abhaysoni007/phantom
 cd phantom
 pip install -r requirements.txt
 uvicorn api:app --reload --port 8000
-# Open http://localhost:8000
+# Open http://localhost:8000  (landing page at /)
+# API docs at http://localhost:8000/docs
 ```
 
 ## CLI Usage
@@ -153,7 +154,7 @@ See [SECURITY_PROOF.md](SECURITY_PROOF.md) for the formal hybrid argument and bi
 - Pending external cryptographic audit
 - NIST scores are simplified scalars, not full FIPS 140-3 chi-squared p-values
 - Research prototype — not for production use without audit
-- Pre-existing test failures in `test_correctness.py` and `test_protocol.py` (tuple unpacking in `decrypt_file` return value — not a security issue)
+- v0.2 roadmap: key revocation mechanism and compression before encryption (LZ4/zstd) — see [CHANGELOG.md](CHANGELOG.md)
 
 ## License
 
