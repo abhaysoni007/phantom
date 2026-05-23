@@ -1,0 +1,2 @@
+[console_scripts]
+phantom = phantom.cli.phantom:cli
