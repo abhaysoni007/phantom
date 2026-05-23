@@ -55,7 +55,7 @@ def test_keypair_generate():
 
 def test_keypair_serialize_roundtrip():
     kp = generate_keypair(128)
-    kp2 = PhantomKeyPair.deserialize(kp.serialize())
+    kp2 = PhantomKeyPair.deserialize(kp.serialize(passphrase="testpassword123"), passphrase="testpassword123")
     assert kp2.x25519_public_bytes == kp.x25519_public_bytes
     assert kp2.ed25519_public_bytes == kp.ed25519_public_bytes
     assert kp2.biography.commitment == kp.biography.commitment
@@ -109,3 +109,23 @@ def test_biography_tamper_changes_derived_key():
     fake_commitment = bytes([b ^ 0xFF for b in kp.biography.commitment])
     k2 = derive_key(shared, fake_commitment)
     assert k1 != k2
+
+
+def test_serialize_no_passphrase_raises():
+    from phantom.core.crypto.keys import generate_keypair
+    kp = generate_keypair(64)
+    with pytest.raises(ValueError, match="Passphrase required"):
+        kp.serialize(passphrase=None)
+
+def test_serialize_short_passphrase_raises():
+    from phantom.core.crypto.keys import generate_keypair
+    kp = generate_keypair(64)
+    with pytest.raises(ValueError, match="at least 8"):
+        kp.serialize(passphrase="short")
+
+def test_serialize_valid_passphrase_succeeds():
+    from phantom.core.crypto.keys import generate_keypair, PhantomKeyPair
+    kp = generate_keypair(64)
+    data = kp.serialize(passphrase="strongpassphrase")
+    kp2 = PhantomKeyPair.deserialize(data, passphrase="strongpassphrase")
+    assert kp2.x25519_public_bytes == kp.x25519_public_bytes

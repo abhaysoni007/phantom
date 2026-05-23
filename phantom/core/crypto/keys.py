@@ -53,20 +53,17 @@ class PhantomKeyPair:
 
     def serialize(self, passphrase: str | None = None) -> bytes:
         """
-        Serialize keypair to bytes.
-        If passphrase provided: Argon2id(passphrase, salt) → AES-256-GCM encrypts private keys.
+        Serialize keypair to bytes, always encrypted with Argon2id + AES-256-GCM.
         Format (encrypted):  MAGIC(4) | salt(16) | nonce(12) | ciphertext
-        Format (plaintext):  MAGIC(4) | msgpack payload
+        Passphrase is required and must be at least 8 characters.
         """
+        if not passphrase or len(passphrase) < 8:
+            raise ValueError("Passphrase required and must be at least 8 characters")
         payload = msgpack.packb({
             "x25519_priv": self.x25519_private.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()),
             "ed25519_priv": self.ed25519_private.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()),
             "biography": self.biography.serialize(),
         }, use_bin_type=True)
-
-        if passphrase is None:
-            return _KEY_FILE_MAGIC_PLAIN + payload
-
         salt = os.urandom(_ARGON2_SALT_LEN)
         key = _argon2id_key(passphrase, salt)
         nonce = os.urandom(12)

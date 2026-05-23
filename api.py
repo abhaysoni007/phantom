@@ -232,6 +232,12 @@ async def generate_stream(
 
 @app.post("/api/keypair", response_model=KeypairResponse)
 async def create_keypair(req: KeypairRequest):
+    if not req.passphrase or len(req.passphrase) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Passphrase is required and must be at least 8 characters. "
+                   "Unencrypted key storage is not permitted."
+        )
     try:
         loop = asyncio.get_event_loop()
         kp = await loop.run_in_executor(

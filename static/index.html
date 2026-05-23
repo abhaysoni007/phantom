@@ -658,9 +658,10 @@ input,textarea{font-family:'Inter',sans-serif}
           <div class="field">
             <span class="field-label">Passphrase (encrypts private key)</span>
             <div class="input-password-wrap">
-              <input class="input" type="password" id="kp-passphrase" placeholder="Leave blank for plaintext key file">
+              <input class="input" type="password" id="kp-passphrase" placeholder="Required — min 8 characters" required>
               <button class="eye-btn" onclick="togglePw('kp-passphrase',this)">👁</button>
             </div>
+            <div id="kp-passphrase-strength" style="height:4px;border-radius:2px;margin-top:4px;transition:all 0.2s;background:transparent;width:0"></div>
           </div>
           <div class="field">
             <span class="field-label">Confirm Passphrase</span>
@@ -1603,6 +1604,7 @@ function downloadDecrypted() {
 async function generateKeypair() {
   const pp = document.getElementById('kp-passphrase').value;
   const ppConfirm = document.getElementById('kp-passphrase-confirm').value;
+  if (!pp || pp.length < 8) { toast('error', 'Passphrase required', 'Must be at least 8 characters'); return; }
   if (pp !== ppConfirm) { toast('error','Passphrase mismatch','Passphrases do not match'); return; }
 
   const btn = document.getElementById('kp-btn');
@@ -1613,7 +1615,7 @@ async function generateKeypair() {
   try {
     const res = await API.keypair({
       bit_length: state.kpSelectedBits,
-      passphrase: pp || null,
+      passphrase: pp,
     });
     if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed'); }
     const data = await res.json();
@@ -1625,7 +1627,7 @@ async function generateKeypair() {
     document.getElementById('kp-bio-commit').textContent = data.biography.commitment.toUpperCase();
     document.getElementById('kp-nist-score').textContent = (data.biography.entropy_nist_score * 100).toFixed(1) + '%';
     document.getElementById('kp-result').style.display = 'block';
-    toast('success', 'Keypair generated', `${state.kpSelectedBits}-bit${pp ? ' (encrypted)' : ' (plaintext)'}`);
+    toast('success', 'Keypair generated', `${state.kpSelectedBits}-bit (Argon2id encrypted)`);
   } catch(e) {
     toast('error', 'Keypair generation failed', e.message);
   } finally {
@@ -2787,6 +2789,16 @@ function init() {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+document.getElementById('kp-passphrase').addEventListener('input', function() {
+  const len = this.value.length;
+  const bar = document.getElementById('kp-passphrase-strength');
+  if (!bar) return;
+  if (len === 0) { bar.style.background = 'transparent'; bar.style.width = '0'; return; }
+  if (len < 8)   { bar.style.background = '#ef4444'; bar.style.width = '33%'; }
+  else if (len <= 12) { bar.style.background = '#f59e0b'; bar.style.width = '66%'; }
+  else           { bar.style.background = '#10b981'; bar.style.width = '100%'; }
+});
 </script>
 </body>
 </html>
