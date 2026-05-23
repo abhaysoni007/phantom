@@ -16,13 +16,15 @@ def cli():
 @cli.command()
 @click.option("--bits", default=128, help="Biography prime bit length")
 @click.option("--out", required=True, help="Output .phantom-key file path")
-def keygen(bits, out):
+@click.option("--passphrase", default=None, help="Encrypt key file with Argon2id (omit for plaintext)")
+def keygen(bits, out, passphrase):
     """Generate a PHANTOM keypair with prime biography."""
     click.echo(f"Generating keypair ({bits}-bit biography prime)...")
     kp = generate_keypair(bits)
     with open(out, "wb") as f:
-        f.write(kp.serialize())
-    click.echo(f"Keypair written to {out}")
+        f.write(kp.serialize(passphrase=passphrase))
+    protected = "encrypted (Argon2id+AES-256-GCM)" if passphrase else "plaintext (no passphrase)"
+    click.echo(f"Keypair written to {out} [{protected}]")
     click.echo(f"Ed25519 public: {kp.ed25519_public_bytes.hex()}")
     click.echo(f"Biography NIST score: {kp.biography.entropy_nist_score:.4f}")
 
@@ -40,7 +42,7 @@ def encrypt(file, key, sender_key, out):
         recipient = PhantomKeyPair.deserialize(f.read())
     with open(sender_key, "rb") as f:
         sender = PhantomKeyPair.deserialize(f.read())
-    ciphertext = encrypt_file(plaintext, recipient, sender)
+    ciphertext = encrypt_file(plaintext, recipient, sender, original_filename=os.path.basename(file))
     out_path = out or file + ".phantom"
     with open(out_path, "wb") as f:
         f.write(ciphertext)
@@ -59,8 +61,13 @@ def decrypt(file, key, sender_pub, out):
     with open(key, "rb") as f:
         recipient = PhantomKeyPair.deserialize(f.read())
     sender_pubkey = bytes.fromhex(sender_pub)
-    plaintext = decrypt_file(data, recipient, sender_pubkey)
-    out_path = out or file.replace(".phantom", ".dec")
+    plaintext, original_filename = decrypt_file(data, recipient, sender_pubkey)
+    if out:
+        out_path = out
+    elif original_filename:
+        out_path = os.path.join(os.path.dirname(file), original_filename)
+    else:
+        out_path = file.replace(".phantom", ".dec")
     with open(out_path, "wb") as f:
         f.write(plaintext)
     click.echo(f"Decrypted -> {out_path} ({len(plaintext)} bytes)")

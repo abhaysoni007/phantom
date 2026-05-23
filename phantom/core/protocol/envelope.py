@@ -31,17 +31,25 @@ def encrypt_file(
     plaintext: bytes,
     recipient_keypair,
     sender_keypair,
+    original_filename: str = None,
 ) -> bytes:
-    bio = recipient_keypair.biography
-    ephemeral_pub, session_key = ephemeral_ecdh(recipient_keypair.x25519_public_bytes, bio.commitment)
+    # Only recipient's public key and biography commitment are needed — no full biography required.
+    # The sender's biography is embedded in the file (proves sender entropy quality).
+    # The recipient's commitment acts as a KDF salt binding the session to their keypair.
+    recipient_commitment = recipient_keypair.biography.commitment
+    ephemeral_pub, session_key = ephemeral_ecdh(recipient_keypair.x25519_public_bytes, recipient_commitment)
     nonce, ciphertext = encrypt_bytes(session_key, plaintext)
-    header = _build_header(ephemeral_pub, bio.commitment, bio.entropy_nist_score, nonce, len(ciphertext))
-    bio_block = msgpack.packb({"biography": bio.serialize()}, use_bin_type=True)
+    sender_bio = sender_keypair.biography
+    header = _build_header(ephemeral_pub, recipient_commitment, sender_bio.entropy_nist_score, nonce, len(ciphertext))
+    bio_payload = {"biography": sender_bio.serialize()}
+    if original_filename:
+        bio_payload["original_filename"] = original_filename
+    bio_block = msgpack.packb(bio_payload, use_bin_type=True)
     bio_nonce, bio_ct = encrypt_bytes(session_key, bio_block)
     enc_bio = bio_nonce + struct.pack(">Q", len(bio_ct)) + bio_ct
     import hashlib
     # AES-GCM tag (last 16B) commits to full ciphertext — sign tag not full CT
-    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + bio.commitment).digest()
+    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + recipient_commitment).digest()
     sig = sign(sender_keypair.ed25519_private, payload_to_sign)
     return header + ciphertext + enc_bio + sig
 
@@ -77,12 +85,12 @@ def decrypt_file(
     bio_block = decrypt_bytes(session_key, bio_nonce, bio_ct)
     bio_data = msgpack.unpackb(bio_block, raw=False)
     biography = PrimeBiography.deserialize(bio_data["biography"])
+    original_filename = bio_data.get("original_filename")
 
-    # Verify biography BEFORE decryption of payload
+    # Verify sender's biography self-consistency BEFORE decryption of payload.
+    # biography.commitment is the sender's commitment; bio_commitment in the header
+    # is the recipient's commitment (used as KDF salt) — they are intentionally different.
     verify_biography(biography, strict=False)
-
-    if biography.commitment != bio_commitment:
-        raise BiographyRejected("Biography commitment does not match header")
 
     # Verify signature
     import hashlib
@@ -93,4 +101,4 @@ def decrypt_file(
     if not verify(sender_pub, payload_to_sign, sig):
         raise ValueError("Signature verification failed")
 
-    return decrypt_bytes(session_key, nonce, ciphertext)
+    return decrypt_bytes(session_key, nonce, ciphertext), original_filename

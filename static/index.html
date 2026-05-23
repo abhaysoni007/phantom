@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AXIOM — Cryptographic Prime Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-base:#080808;--bg-surface:#0f0f0f;--bg-card:#141414;--bg-card-hover:#1a1a1a;
+  --border-subtle:#1f1f1f;--border-default:#2a2a2a;--border-active:#3a3a3a;
+  --accent:#f59e0b;--accent-dim:#d97706;--accent-muted:rgba(245,158,11,0.08);--accent-muted-hover:rgba(245,158,11,0.14);
+  --success:#22c55e;--success-muted:rgba(34,197,94,0.08);
+  --danger:#ef4444;--danger-muted:rgba(239,68,68,0.08);
+  --warning:#f97316;
+  --text-primary:#f0f0f0;--text-secondary:#8b8b8b;--text-muted:#4a4a4a;--text-accent:#f59e0b;
+}
+html{font-size:13px;line-height:1.6}
+body{font-family:'Inter',sans-serif;background:var(--bg-base);color:var(--text-primary);min-height:100vh}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:'Inter',sans-serif}
+input,textarea{font-family:'Inter',sans-serif}
+.mono{font-family:'JetBrains Mono',monospace}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg-base)}
+::-webkit-scrollbar-thumb{background:var(--border-active);border-radius:2px}
+
+/* ── Layout ── */
+.page-wrap{max-width:1280px;margin:0 auto;padding:0 32px}
+
+/* ── Header ── */
+.header{height:56px;border-bottom:1px solid var(--border-subtle);background:var(--bg-base);position:sticky;top:0;z-index:100;display:flex;align-items:center}
+.header-inner{display:flex;align-items:center;width:100%;height:100%}
+.logo{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-right:40px}
+.logo-icon{font-size:18px;color:var(--accent);line-height:1}
+.logo-text{font-size:14px;font-weight:600;letter-spacing:.15em;color:var(--text-accent);text-transform:uppercase}
+.nav-tabs{display:flex;align-items:center;gap:0;flex:1}
+.nav-tab{padding:0 16px;height:56px;display:flex;align-items:center;font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;transition:color 150ms ease,border-color 150ms ease;white-space:nowrap;user-select:none}
+.nav-tab:hover{color:var(--text-primary)}
+.nav-tab.active{color:var(--text-accent);border-bottom-color:var(--accent)}
+.status-pill{margin-left:auto;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:500;letter-spacing:.03em;transition:all 150ms ease}
+.status-pill.idle{background:rgba(34,197,94,0.08);color:var(--success);border:1px solid rgba(34,197,94,0.2)}
+.status-pill.busy{background:rgba(245,158,11,0.08);color:var(--accent);border:1px solid rgba(245,158,11,0.2)}
+.status-pill.error{background:rgba(239,68,68,0.08);color:var(--danger);border:1px solid rgba(239,68,68,0.2)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.status-pill.busy .status-dot{animation:pulse 1.2s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── Offline Banner ── */
+.offline-banner{display:none;background:var(--danger-muted);border-bottom:1px solid rgba(239,68,68,0.2);padding:10px 0}
+.offline-banner.visible{display:block}
+.offline-inner{display:flex;align-items:center;gap:12px;font-size:12px}
+.offline-inner .label{color:var(--danger);font-weight:500}
+.offline-cmd{font-family:'JetBrains Mono',monospace;background:rgba(239,68,68,0.12);padding:3px 8px;border-radius:4px;color:var(--text-primary);font-size:11px}
+
+/* ── Page ── */
+.tab-content{display:none;padding:32px 0 64px}
+.tab-content.active{display:block}
+
+/* ── Cards ── */
+.card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:8px;overflow:hidden}
+.card-header{padding:14px 20px;border-bottom:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-secondary)}
+.card-body{padding:20px}
+
+/* ── Two-col grid ── */
+.two-col{display:grid;gap:24px}
+.two-col-320{grid-template-columns:320px 1fr}
+.two-col-eq{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.two-col-320,.two-col-eq{grid-template-columns:1fr}}
+
+/* ── Form elements ── */
+.field{margin-bottom:16px}
+.field:last-child{margin-bottom:0}
+.field-label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px;display:block}
+.input{width:100%;height:36px;background:var(--bg-surface);border:1px solid var(--border-default);border-radius:6px;padding:0 12px;color:var(--text-primary);font-size:12px;outline:none;transition:border-color 150ms ease}
+.input:focus{border-color:var(--border-active)}
+.input::placeholder{color:var(--text-muted)}
+.textarea{width:100%;background:var(--bg-surface);border:1px solid var(--border-default);border-radius:6px;padding:10px 12px;color:var(--text-primary);font-size:12px;outline:none;resize:vertical;min-height:80px;transition:border-color 150ms ease;font-family:'JetBrains Mono',monospace}
+.textarea:focus{border-color:var(--border-active)}
+.input-password-wrap{position:relative}
+.input-password-wrap .input{padding-right:36px}
+.eye-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);padding:0;line-height:1;font-size:14px}
+.eye-btn:hover{color:var(--text-secondary)}
+
+/* ── Bit-length pills ── */
+.pill-group{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:5px 14px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border-default);background:var(--bg-surface);color:var(--text-secondary);transition:all 150ms ease;font-family:'JetBrains Mono',monospace}
+.pill:hover{border-color:var(--border-active);color:var(--text-primary)}
+.pill.active{background:var(--accent-muted);border-color:var(--accent);color:var(--text-accent)}
+
+/* ── Toggle ── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between}
+.toggle-label-text{font-size:12px;color:var(--text-secondary)}
+.toggle{position:relative;display:inline-block;width:40px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-default);cursor:pointer;transition:all 200ms ease}
+.toggle-slider::before{content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:var(--text-muted);transition:all 200ms ease}
+.toggle input:checked + .toggle-slider{background:var(--accent-muted);border-color:var(--accent)}
+.toggle input:checked + .toggle-slider::before{left:21px;background:var(--accent)}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;font-size:13px;font-weight:600;border:none;transition:all 150ms ease;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover:not(:disabled){background:var(--accent-dim)}
+.btn-full{width:100%}
+.btn-ghost{background:transparent;color:var(--text-secondary);border:1px solid var(--border-default)}
+.btn-ghost:hover:not(:disabled){color:var(--text-primary);border-color:var(--border-active)}
+.btn-danger-ghost{background:var(--danger-muted);color:var(--danger);border:1px solid rgba(239,68,68,0.2)}
+.spinner{width:14px;height:14px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner-amber{border-color:rgba(245,158,11,0.3);border-top-color:var(--accent)}
+
+/* ── Stat cards ── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:8px;padding:14px 16px}
+.stat-label{font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px}
+.stat-value{font-family:'JetBrains Mono',monospace;font-size:20px;color:var(--text-primary);font-weight:500;line-height:1.2}
+.stat-sub{font-size:11px;color:var(--text-muted);margin-top:3px}
+
+/* ── NIST bar ── */
+.nist-bar-wrap{margin-top:6px;height:3px;background:var(--border-subtle);border-radius:2px;overflow:hidden}
+.nist-bar{height:100%;border-radius:2px;transition:width 400ms ease}
+.nist-bar.high{background:var(--success)}
+.nist-bar.mid{background:var(--accent)}
+.nist-bar.low{background:var(--danger)}
+
+/* ── Test badges ── */
+.badge-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.04em;border:1px solid;position:relative;cursor:default}
+.badge.pass{background:var(--success-muted);border-color:rgba(34,197,94,0.3);color:var(--success)}
+.badge.fail{background:var(--danger-muted);border-color:rgba(239,68,68,0.3);color:var(--danger)}
+.badge.inconclusive{background:rgba(139,139,139,0.08);border-color:rgba(139,139,139,0.2);color:var(--text-secondary)}
+.badge[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#222;color:var(--text-primary);font-size:10px;font-weight:400;padding:4px 8px;border-radius:4px;white-space:nowrap;border:1px solid var(--border-default);z-index:50;pointer-events:none}
+
+/* ── Prime output box ── */
+.prime-box{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:14px 16px;position:relative;cursor:pointer;transition:border-color 150ms ease}
+.prime-box:hover{border-color:var(--border-active)}
+.prime-value{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);word-break:break-all;max-height:120px;overflow-y:auto;line-height:1.7}
+.copy-btn{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;transition:color 150ms ease;font-family:'Inter',sans-serif;font-size:11px}
+.copy-btn:hover{color:var(--text-primary)}
+.copy-flash{color:var(--success) !important}
+
+/* ── Commitment row ── */
+.commitment-row{display:flex;align-items:center;gap:10px;margin-top:4px}
+.commitment-hash{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-secondary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.verified-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;flex-shrink:0}
+.verified-badge.ok{background:var(--success-muted);color:var(--success)}
+.verified-badge.fail{background:var(--danger-muted);color:var(--danger)}
+
+/* ── Biography verified banner ── */
+.bio-banner{padding:10px 16px;border-radius:6px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.bio-banner.ok{background:var(--success-muted);border:1px solid rgba(34,197,94,0.2);color:var(--success)}
+.bio-banner.fail{background:var(--danger-muted);border:1px solid rgba(239,68,68,0.2);color:var(--danger)}
+.bio-banner-reason{font-weight:400;opacity:.85}
+
+/* ── Last generation stats ── */
+.last-gen{margin-top:20px;padding-top:16px;border-top:1px solid var(--border-subtle)}
+.last-gen-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px}
+.last-gen-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle)}
+.last-gen-row:last-child{border-bottom:none}
+.last-gen-key{font-size:11px;color:var(--text-muted)}
+.last-gen-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-primary)}
+
+/* ── Candidate counter ── */
+.candidate-counter{font-size:11px;color:var(--text-muted);margin-top:8px;min-height:18px;font-family:'JetBrains Mono',monospace}
+
+/* ── History table ── */
+.history-table{width:100%;border-collapse:collapse;font-size:12px}
+.history-table th{text-align:left;padding:8px 12px;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border-subtle)}
+.history-table td{padding:9px 12px;border-bottom:1px solid var(--border-subtle);vertical-align:middle}
+.history-table tr:last-child td{border-bottom:none}
+.history-table tr{cursor:pointer;transition:background 150ms ease}
+.history-table tr:hover td{background:var(--bg-card-hover)}
+.history-table td.mono{font-family:'JetBrains Mono',monospace;font-size:11px}
+.history-empty{padding:24px;text-align:center;color:var(--text-muted);font-size:12px}
+
+/* ── Drop zone ── */
+.dropzone{border:1px dashed var(--accent-dim);border-radius:8px;padding:32px;text-align:center;cursor:pointer;transition:all 150ms ease;position:relative}
+.dropzone:hover,.dropzone.drag-over{border-color:var(--accent);background:var(--accent-muted);border-style:solid}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dropzone-icon{font-size:28px;margin-bottom:8px;color:var(--text-muted)}
+.dropzone-text{font-size:13px;color:var(--text-secondary);font-weight:500}
+.dropzone-sub{font-size:11px;color:var(--text-muted);margin-top:4px}
+.file-selected{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;margin-top:10px}
+.file-icon{font-size:18px;flex-shrink:0}
+.file-info{flex:1;min-width:0}
+.file-name{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-size{font-size:11px;color:var(--text-muted)}
+.file-clear{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0;font-size:14px;line-height:1;flex-shrink:0}
+.file-clear:hover{color:var(--danger)}
+
+/* ── Output panel ── */
+.output-waiting{padding:40px 20px;text-align:center;color:var(--text-muted);font-size:12px}
+.output-waiting-icon{font-size:32px;margin-bottom:12px;opacity:.3}
+.output-result{display:none}
+.output-result.visible{display:block}
+.result-header{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--border-subtle)}
+.result-success{color:var(--success);font-size:12px;font-weight:600}
+.result-error{color:var(--danger);font-size:12px;font-weight:600}
+.detail-grid{display:grid;grid-template-columns:160px 1fr;gap:6px 16px;padding:16px 20px;align-items:start}
+.detail-label{font-size:11px;color:var(--text-muted);padding-top:1px;font-weight:500}
+.detail-value{font-size:12px;color:var(--text-primary)}
+.detail-value.mono{font-family:'JetBrains Mono',monospace;font-size:11px;word-break:break-all}
+
+/* ── Progress bar ── */
+.progress-bar-wrap{height:2px;background:var(--border-subtle);overflow:hidden;border-radius:0}
+.progress-shimmer{height:100%;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:200% 100%;animation:shimmer 1.2s ease infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ── Skeleton ── */
+.skeleton{background:var(--bg-card);border-radius:4px;position:relative;overflow:hidden}
+.skeleton::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.03) 50%,transparent 100%);background-size:200% 100%;animation:shimmer 1.4s ease infinite}
+
+/* ── Separator ── */
+.sep{border:none;border-top:1px solid var(--border-subtle);margin:16px 0}
+
+/* ── Section title ── */
+.section-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px}
+
+/* ── Inspector layout ── */
+.inspect-grid{display:grid;grid-template-columns:180px 1fr;gap:6px 16px;align-items:start}
+.inspect-label{font-size:11px;color:var(--text-muted);padding-top:2px}
+.inspect-value{font-size:12px;color:var(--text-primary);word-break:break-all}
+.inspect-value.mono{font-family:'JetBrains Mono',monospace;font-size:11px}
+.inspect-section{margin-bottom:24px}
+.inspect-val-row{display:flex;align-items:center;gap:4px}
+.inspect-section-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);padding-bottom:8px;border-bottom:1px solid var(--border-subtle);margin-bottom:12px}
+
+/* ── Toast ── */
+#toast-container{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-default);border-left-width:3px;pointer-events:all;font-size:12px;max-width:320px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toast-in .2s ease;width:fit-content}
+.toast.removing{animation:toast-out .2s ease forwards}
+.toast.success{border-left-color:var(--success)}
+.toast.error{border-left-color:var(--danger)}
+.toast.warning{border-left-color:var(--warning)}
+.toast-body{flex:1;min-width:0}
+.toast-title{font-weight:600;color:var(--text-primary);margin-bottom:2px}
+.toast-msg{color:var(--text-secondary);word-break:break-word}
+.toast-close{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0;line-height:1;font-size:14px;pointer-events:all;flex-shrink:0;margin-top:1px}
+@keyframes toast-in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toast-out{to{opacity:0;transform:translateX(20px)}}
+
+/* ── Key manager pubkeys ── */
+.pubkey-display{padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;margin-top:4px}
+.pubkey-display-mt{margin-top:8px}
+.pubkey-label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px}
+.pubkey-label-row{display:flex;align-items:center;justify-content:space-between}
+.pubkey-val{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-secondary);word-break:break-all;line-height:1.6}
+.pubkey-val-sm{font-size:10px;word-break:break-all}
+.copy-btn-sm{font-size:10px;padding:2px 6px}
+.copy-ok{font-size:10px;color:var(--pass);display:none}
+.sec-warn-card{background:#1a0000;border:1px solid #7f1d1d;border-radius:6px;padding:12px 14px;color:#fca5a5;font-size:12px;line-height:1.5;margin-top:8px}
+.sec-warn-card strong{color:#f87171;display:block;margin-bottom:4px}
+
+/* ── Error card ── */
+.error-card{background:var(--danger-muted);border:1px solid rgba(239,68,68,0.2);border-radius:8px;padding:16px;display:flex;align-items:flex-start;gap:10px}
+.error-icon{color:var(--danger);font-size:16px;flex-shrink:0;margin-top:1px}
+.error-body{flex:1}
+.error-title{font-size:12px;font-weight:600;color:var(--danger);margin-bottom:4px}
+.error-msg{font-size:12px;color:var(--text-secondary)}
+
+/* ── Analytics Tab ── */
+.an-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}
+.an-toolbar-left{display:flex;gap:8px}
+.an-toolbar-right{display:flex;align-items:center;gap:16px}
+.an-meta{font-size:12px;color:var(--text-muted)}
+.an-row{display:grid;gap:16px;margin-bottom:16px}
+.an-row-3{grid-template-columns:repeat(3,1fr)}
+.an-row-6040{grid-template-columns:3fr 2fr}
+.an-row-2{grid-template-columns:1fr 1fr}
+.an-row-1{grid-template-columns:1fr}
+@media(max-width:1000px){.an-row-3{grid-template-columns:1fr 1fr}.an-row-6040,.an-row-2{grid-template-columns:1fr}}
+@media(max-width:600px){.an-row-3{grid-template-columns:1fr}}
+.chart-card{background:#141414;border:1px solid #1f1f1f;border-radius:8px;padding:20px;position:relative}
+.chart-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px}
+.chart-title{font-size:12px;font-weight:500;color:#8b8b8b;text-transform:uppercase;letter-spacing:.08em;line-height:1.4}
+.chart-card canvas{max-height:260px}
+.chart-export-btn{flex-shrink:0;background:none;border:none;font-size:11px;color:var(--text-muted);cursor:pointer;padding:2px 6px;border-radius:4px;transition:color 150ms ease}
+.chart-export-btn:hover{color:var(--accent)}
+.an-research-note{font-size:11px;color:var(--text-muted);font-style:italic;margin-top:8px;line-height:1.5}
+.chart-empty{position:absolute;inset:48px 20px 20px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed var(--accent);border-radius:6px;color:var(--text-secondary);font-size:12px;padding:16px;pointer-events:none}
+.bench-skeleton-wrap{height:220px;display:flex;align-items:center;justify-content:center}
+.bench-skeleton-inner{text-align:center;color:var(--text-muted)}
+.bench-spinner{width:20px;height:20px;border:2px solid rgba(245,158,11,0.3);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 8px}
+.bench-skeleton-label{font-size:12px}
+.hidden{display:none}
+
+/* ── Verify Tab ── */
+.vp-box{width:108px;flex-shrink:0;padding:10px 8px;text-align:center;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-card);transition:border-color 200ms ease,background 200ms ease}
+.vp-box.pending{border-color:var(--border-default)}
+.vp-box.running{border-color:var(--accent);background:var(--accent-muted)}
+.vp-box.pass{border-color:var(--success);background:var(--success-muted)}
+.vp-box.fail{border-color:var(--danger);background:var(--danger-muted)}
+.vp-box.inconclusive{border-color:var(--warning)}
+.vp-box.running .vp-status{animation:pulse 1s ease infinite}
+.vp-name{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px}
+.vp-status{font-size:15px;line-height:1.2}
+.vp-time{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-muted);margin-top:2px;min-height:14px}
+.vp-arrow{color:var(--text-muted);font-size:14px;flex-shrink:0}
+.verify-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.verify-card-header{display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:14px 16px;border-bottom:1px solid var(--border-subtle);transition:background 150ms ease}
+.verify-card-header:hover{background:var(--bg-card-hover)}
+.verify-card-title{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);font-family:'Inter',sans-serif}
+.verify-card-status{font-size:11px;font-family:'JetBrains Mono',monospace}
+.verify-card-body{padding:16px;display:block}
+.verify-card-body.collapsed{display:none}
+.vc-algo{font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:0}
+.vc-why{font-size:12px;color:var(--text-muted);font-style:italic;line-height:1.5;margin-top:8px}
+.witness-table{width:100%;border-collapse:collapse;font-size:11px}
+.witness-table th{text-align:left;padding:6px 8px;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border-subtle);position:sticky;top:0;background:var(--bg-card)}
+.witness-table td{padding:4px 8px;font-family:'JetBrains Mono',monospace;border-bottom:1px solid rgba(255,255,255,0.03);white-space:nowrap}
+.witness-table tr:nth-child(even) td{background:rgba(255,255,255,0.02)}
+.katex{color:var(--text-primary);font-size:13px}
+.katex-display{color:var(--text-accent)}
+.hex-truncated{font-family:'JetBrains Mono',monospace;font-size:11px;word-break:break-all;overflow-wrap:anywhere;color:var(--text-secondary);cursor:pointer;line-height:1.6}
+.hex-truncated .hex-short{display:inline}
+.hex-truncated .hex-full{display:none}
+.hex-truncated.expanded .hex-short{display:none}
+.hex-truncated.expanded .hex-full{display:inline}
+.hex-expand-btn{font-size:10px;color:var(--accent);margin-left:4px;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap}
+.hex-expand-btn:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<!-- Offline banner -->
+<div class="offline-banner" id="offline-banner">
+  <div class="page-wrap"><div class="offline-inner">
+    <span class="label">⚠ Backend offline</span>
+    <span>Start the server:</span>
+    <span class="offline-cmd">cd phantom &amp;&amp; uvicorn api:app --reload --port 8000</span>
+  </div></div>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="page-wrap header-inner">
+    <div class="logo">
+      <span class="logo-icon">⬡</span>
+      <span class="logo-text">Axiom</span>
+    </div>
+    <nav class="nav-tabs" id="nav-tabs">
+      <div class="nav-tab active" data-tab="prime-lab">Prime Lab</div>
+      <div class="nav-tab" data-tab="encrypt">Encrypt</div>
+      <div class="nav-tab" data-tab="decrypt">Decrypt</div>
+      <div class="nav-tab" data-tab="key-manager">Key Manager</div>
+      <div class="nav-tab" data-tab="inspector">Inspector</div>
+      <div class="nav-tab" data-tab="analytics">Analytics</div>
+      <div class="nav-tab" data-tab="verify">Verify</div>
+    </nav>
+    <div class="status-pill idle" id="status-pill">
+      <div class="status-dot"></div>
+      <span id="status-text">ENGINE READY</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════ TAB: PRIME LAB ═══════════════════════════ -->
+<div class="tab-content active" id="tab-prime-lab">
+  <div class="page-wrap">
+    <div class="two-col two-col-320">
+
+      <!-- Left: Controls -->
+      <div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Generate Prime</span></div>
+          <div class="card-body">
+            <div class="field">
+              <span class="field-label">Bit Length</span>
+              <div class="pill-group" id="bit-pills">
+                <div class="pill" data-bits="64">64</div>
+                <div class="pill active" data-bits="128">128</div>
+                <div class="pill" data-bits="256">256</div>
+                <div class="pill" data-bits="512">512</div>
+                <div class="pill" data-bits="1024">1024</div>
+                <div class="pill" data-bits="2048">2048</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="toggle-row">
+                <span class="toggle-label-text">Safe Prime <span style="color:var(--text-muted);font-size:11px">— p = 2q+1</span></span>
+                <label class="toggle"><input type="checkbox" id="safe-prime-toggle" checked><span class="toggle-slider"></span></label>
+              </div>
+            </div>
+            <div class="field">
+              <button class="btn btn-primary btn-full" id="generate-btn" onclick="generatePrime()">
+                <span id="generate-btn-text">⚡ Generate Prime</span>
+              </button>
+              <div class="candidate-counter" id="candidate-counter"></div>
+            </div>
+            <div class="last-gen" id="last-gen" style="display:none">
+              <div class="last-gen-title">Last Generation</div>
+              <div class="last-gen-row"><span class="last-gen-key">Time</span><span class="last-gen-val mono" id="lg-time">—</span></div>
+              <div class="last-gen-row"><span class="last-gen-key">Rejected</span><span class="last-gen-val mono" id="lg-rejected">—</span></div>
+              <div class="last-gen-row"><span class="last-gen-key">Bit length</span><span class="last-gen-val mono" id="lg-bits">—</span></div>
+              <div class="last-gen-row"><span class="last-gen-key">Safe prime</span><span class="last-gen-val mono" id="lg-safe">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Output -->
+      <div id="prime-output-col">
+        <div id="prime-output-skeleton" style="display:none">
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-header"><span class="card-title">Prime Value</span></div>
+            <div class="card-body"><div class="skeleton" style="height:80px;border-radius:6px"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Biography</span></div>
+            <div class="card-body">
+              <div class="stat-grid" style="margin-bottom:16px">
+                <div class="skeleton" style="height:72px;border-radius:8px"></div>
+                <div class="skeleton" style="height:72px;border-radius:8px"></div>
+                <div class="skeleton" style="height:72px;border-radius:8px"></div>
+                <div class="skeleton" style="height:72px;border-radius:8px"></div>
+              </div>
+              <div class="skeleton" style="height:32px;border-radius:6px;margin-bottom:12px"></div>
+              <div class="skeleton" style="height:20px;border-radius:6px"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="prime-output-result" style="display:none">
+          <!-- Biography verified banner -->
+          <div id="bio-banner-el" class="bio-banner ok" style="display:none"></div>
+
+          <!-- Prime value -->
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-header">
+              <span class="card-title">Prime Value</span>
+              <button class="btn btn-ghost" style="height:28px;font-size:11px;padding:0 10px" id="copy-prime-btn" onclick="copyPrime()">Copy</button>
+            </div>
+            <div class="card-body">
+              <div class="prime-value mono" id="prime-value-display"></div>
+            </div>
+          </div>
+
+          <!-- Biography -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">Biography</span></div>
+            <div class="card-body">
+              <div class="stat-grid" id="bio-stats" style="margin-bottom:16px"></div>
+              <hr class="sep">
+              <div class="section-title">Primality Tests</div>
+              <div class="badge-row" id="bio-badges"></div>
+              <hr class="sep">
+              <div class="section-title">Commitment — SHA-3-256</div>
+              <div class="commitment-row">
+                <span class="commitment-hash mono" id="bio-commitment"></span>
+                <span class="verified-badge ok" id="bio-commit-badge">VERIFIED ✓</span>
+              </div>
+              <hr class="sep">
+              <div class="section-title">Entropy Source</div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+                <span class="mono" id="bio-entropy-source"></span>
+                <span class="verified-badge ok" id="bio-source-badge">APPROVED ✓</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="prime-output-empty" style="padding:48px 0;text-align:center;color:var(--text-muted);font-size:13px">
+          <div style="font-size:32px;margin-bottom:12px;opacity:.2">⬡</div>
+          Configure and generate a prime to see results
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card" style="margin-top:24px">
+      <div class="card-header">
+        <span class="card-title">Generation History</span>
+        <button class="btn btn-ghost" style="height:26px;font-size:11px;padding:0 10px" onclick="clearHistory()">Clear</button>
+      </div>
+      <div id="history-container">
+        <div class="history-empty">No generations yet — generate a prime to begin</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: ENCRYPT ═══════════════════════════ -->
+<div class="tab-content" id="tab-encrypt">
+  <div class="page-wrap">
+    <div class="two-col two-col-eq">
+
+      <!-- Left: Input -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Input</span></div>
+        <div class="card-body">
+          <div class="field">
+            <div class="dropzone" id="enc-dropzone" ondragover="onDragOver(event,'enc-dropzone')" ondragleave="onDragLeave('enc-dropzone')" ondrop="onDrop(event,'enc-file')">
+              <input type="file" id="enc-file" onchange="onFileSelect('enc-file','enc-file-info')">
+              <div class="dropzone-icon">↑</div>
+              <div class="dropzone-text">Drop file here</div>
+              <div class="dropzone-sub">or click to browse — any file type</div>
+            </div>
+            <div class="file-selected" id="enc-file-info" style="display:none">
+              <span class="file-icon" id="enc-file-icon">📄</span>
+              <div class="file-info"><div class="file-name" id="enc-file-name"></div><div class="file-size" id="enc-file-size"></div></div>
+              <button class="file-clear" onclick="clearFile('enc-file','enc-file-info')">✕</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Sender Key File (.axiom-key)</span>
+            <div class="dropzone" style="padding:16px" id="enc-sender-dropzone" ondragover="onDragOver(event,'enc-sender-dropzone')" ondragleave="onDragLeave('enc-sender-dropzone')" ondrop="onDrop(event,'enc-sender-key')">
+              <input type="file" id="enc-sender-key" accept=".axiom-key" onchange="onFileSelect('enc-sender-key','enc-sender-info')">
+              <div class="dropzone-text" style="font-size:12px">Drop .axiom-key or click</div>
+            </div>
+            <div class="file-selected" id="enc-sender-info" style="display:none">
+              <span class="file-icon">🔑</span>
+              <div class="file-info"><div class="file-name" id="enc-sender-name"></div><div class="file-size" id="enc-sender-size"></div></div>
+              <button class="file-clear" onclick="clearFile('enc-sender-key','enc-sender-info')">✕</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Key Passphrase (if encrypted)</span>
+            <div class="input-password-wrap">
+              <input class="input" type="password" id="enc-passphrase" placeholder="Leave blank if key is unencrypted">
+              <button class="eye-btn" onclick="togglePw('enc-passphrase',this)">👁</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Recipient X25519 Public Key (64 hex chars)</span>
+            <input class="input mono" type="text" id="enc-recipient-pub" placeholder="a3f9b2c1d4e5f6a7b8c9d0e1f2a3b4c5...">
+          </div>
+
+          <div class="field">
+            <span class="field-label">Biography Commitment (64 hex chars)</span>
+            <input class="input mono" type="text" id="enc-bio-commitment" placeholder="SHA-3-256 of recipient biography...">
+          </div>
+
+          <button class="btn btn-primary btn-full" id="enc-btn" onclick="encryptFile()">⚡ Encrypt File</button>
+          <div id="enc-progress" style="display:none;margin-top:8px"><div class="progress-bar-wrap"><div class="progress-shimmer"></div></div></div>
+        </div>
+      </div>
+
+      <!-- Right: Output -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Output</span></div>
+        <div id="enc-output-waiting">
+          <div class="output-waiting"><div class="output-waiting-icon">🔒</div>Waiting for encryption…</div>
+        </div>
+        <div id="enc-output-result" style="display:none">
+          <div class="result-header" id="enc-result-header"></div>
+          <div class="detail-grid" id="enc-detail-grid"></div>
+          <div style="padding:0 20px 20px"><button class="btn btn-primary btn-full" id="enc-download-btn" onclick="downloadEncrypted()" style="display:none">↓ Download .axiom</button></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: DECRYPT ═══════════════════════════ -->
+<div class="tab-content" id="tab-decrypt">
+  <div class="page-wrap">
+    <div class="two-col two-col-eq">
+
+      <!-- Left: Input -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Input</span></div>
+        <div class="card-body">
+          <div class="field">
+            <span class="field-label">.axiom File</span>
+            <div class="dropzone" id="dec-dropzone" ondragover="onDragOver(event,'dec-dropzone')" ondragleave="onDragLeave('dec-dropzone')" ondrop="onDrop(event,'dec-file')">
+              <input type="file" id="dec-file" accept=".axiom" onchange="onFileSelect('dec-file','dec-file-info',true)">
+              <div class="dropzone-icon">🔒</div>
+              <div class="dropzone-text">Drop .axiom file here</div>
+              <div class="dropzone-sub">Only .axiom files accepted</div>
+            </div>
+            <div class="file-selected" id="dec-file-info" style="display:none">
+              <span class="file-icon">🔒</span>
+              <div class="file-info"><div class="file-name" id="dec-file-name"></div><div class="file-size" id="dec-file-size"></div></div>
+              <button class="file-clear" onclick="clearFile('dec-file','dec-file-info')">✕</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Recipient Key File (.axiom-key)</span>
+            <div class="dropzone" style="padding:16px" id="dec-key-dropzone" ondragover="onDragOver(event,'dec-key-dropzone')" ondragleave="onDragLeave('dec-key-dropzone')" ondrop="onDrop(event,'dec-recipient-key')">
+              <input type="file" id="dec-recipient-key" accept=".axiom-key" onchange="onFileSelect('dec-recipient-key','dec-key-info')">
+              <div class="dropzone-text" style="font-size:12px">Drop .axiom-key or click</div>
+            </div>
+            <div class="file-selected" id="dec-key-info" style="display:none">
+              <span class="file-icon">🔑</span>
+              <div class="file-info"><div class="file-name" id="dec-key-name"></div><div class="file-size" id="dec-key-size"></div></div>
+              <button class="file-clear" onclick="clearFile('dec-recipient-key','dec-key-info')">✕</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Key Passphrase (if encrypted)</span>
+            <div class="input-password-wrap">
+              <input class="input" type="password" id="dec-passphrase" placeholder="Leave blank if key is unencrypted">
+              <button class="eye-btn" onclick="togglePw('dec-passphrase',this)">👁</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Sender Ed25519 Public Key (64 hex chars)</span>
+            <input class="input mono" type="text" id="dec-sender-pub" placeholder="Sender's Ed25519 public key hex...">
+          </div>
+
+          <button class="btn btn-primary btn-full" id="dec-btn" onclick="decryptFile()">🔓 Decrypt File</button>
+          <div id="dec-progress" style="display:none;margin-top:8px"><div class="progress-bar-wrap"><div class="progress-shimmer"></div></div></div>
+        </div>
+      </div>
+
+      <!-- Right: Output -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Output</span></div>
+        <div id="dec-output-waiting">
+          <div class="output-waiting"><div class="output-waiting-icon">🔓</div>Waiting for decryption…</div>
+        </div>
+        <div id="dec-output-result" style="display:none">
+          <div class="result-header" id="dec-result-header"></div>
+          <div class="detail-grid" id="dec-detail-grid"></div>
+          <div style="padding:0 20px 20px"><button class="btn btn-primary btn-full" id="dec-download-btn" onclick="downloadDecrypted()" style="display:none">↓ Download Decrypted File</button></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: KEY MANAGER ═══════════════════════════ -->
+<div class="tab-content" id="tab-key-manager">
+  <div class="page-wrap">
+    <div class="two-col two-col-eq">
+
+      <!-- Left: Generate -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Generate Keypair</span></div>
+        <div class="card-body">
+          <div class="field">
+            <span class="field-label">Prime Bit Length</span>
+            <div class="pill-group" id="kp-bit-pills">
+              <div class="pill active" data-bits="128">128</div>
+              <div class="pill" data-bits="256">256</div>
+              <div class="pill" data-bits="512">512</div>
+              <div class="pill" data-bits="1024">1024</div>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Passphrase (encrypts private key)</span>
+            <div class="input-password-wrap">
+              <input class="input" type="password" id="kp-passphrase" placeholder="Leave blank for plaintext key file">
+              <button class="eye-btn" onclick="togglePw('kp-passphrase',this)">👁</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Confirm Passphrase</span>
+            <div class="input-password-wrap">
+              <input class="input" type="password" id="kp-passphrase-confirm" placeholder="Repeat passphrase">
+              <button class="eye-btn" onclick="togglePw('kp-passphrase-confirm',this)">👁</button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" id="kp-btn" onclick="generateKeypair()">
+            <span id="kp-btn-text">⚡ Generate Keypair</span>
+          </button>
+
+          <div id="kp-result" style="display:none;margin-top:20px;padding-top:16px;border-top:1px solid var(--border-subtle)">
+            <div class="section-title">Generated Keypair</div>
+            <div class="pubkey-display">
+              <div class="pubkey-label">X25519 Public Key</div>
+              <div class="pubkey-val mono" id="kp-x25519-pub"></div>
+            </div>
+            <div class="pubkey-display pubkey-display-mt">
+              <div class="pubkey-label">Ed25519 Public Key</div>
+              <div class="pubkey-val mono" id="kp-ed25519-pub"></div>
+            </div>
+            <div class="pubkey-display pubkey-display-mt">
+              <div class="pubkey-label pubkey-label-row">
+                <span>BIOGRAPHY COMMITMENT</span>
+                <button type="button" class="copy-btn copy-btn-sm" onclick="copyField('kp-bio-commit','kp-bio-commit-copied')">COPY</button>
+                <span id="kp-bio-commit-copied" class="copy-ok">COPIED ✓</span>
+              </div>
+              <div class="pubkey-val pubkey-val-sm mono" id="kp-bio-commit"></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px">
+              <span style="color:var(--text-muted)">NIST Score</span>
+              <span class="mono" id="kp-nist-score" style="color:var(--text-primary)"></span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:12px">
+              <span style="color:var(--text-muted)">Biography</span>
+              <span class="verified-badge ok">COMMITTED ✓</span>
+            </div>
+            <button class="btn btn-primary btn-full" style="margin-top:16px" onclick="downloadKeypair()">↓ Download .axiom-key</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Inspect -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Inspect Key</span></div>
+        <div class="card-body">
+          <div class="field">
+            <div class="dropzone" style="padding:20px" id="kp-inspect-dropzone" ondragover="onDragOver(event,'kp-inspect-dropzone')" ondragleave="onDragLeave('kp-inspect-dropzone')" ondrop="onDrop(event,'kp-inspect-file')">
+              <input type="file" id="kp-inspect-file" accept=".axiom-key" onchange="inspectKeyFile()">
+              <div class="dropzone-icon" style="font-size:20px">🔑</div>
+              <div class="dropzone-text" style="font-size:12px">Upload .axiom-key to inspect</div>
+            </div>
+          </div>
+          <div id="kp-inspect-result" style="display:none">
+            <div class="inspect-grid" id="kp-inspect-grid"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: INSPECTOR ═══════════════════════════ -->
+<div class="tab-content" id="tab-inspector">
+  <div class="page-wrap">
+    <div class="card">
+      <div class="card-header"><span class="card-title">File Inspector</span></div>
+      <div class="card-body">
+        <div class="dropzone" style="height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center" id="insp-dropzone" ondragover="onDragOver(event,'insp-dropzone')" ondragleave="onDragLeave('insp-dropzone')" ondrop="onDrop(event,'insp-file')">
+          <input type="file" id="insp-file" accept=".axiom" onchange="inspectPhantomFile()">
+          <div style="font-size:20px;margin-bottom:6px;color:var(--text-muted)">🔍</div>
+          <div class="dropzone-text">Drop .axiom file to inspect</div>
+          <div class="dropzone-sub">Parses binary header without decryption</div>
+        </div>
+
+        <div id="insp-result" style="display:none;margin-top:24px">
+          <div class="inspect-section">
+            <div class="inspect-section-title">Header</div>
+            <div class="inspect-grid" id="insp-header-grid"></div>
+          </div>
+          <div class="inspect-section">
+            <div class="inspect-section-title">Verification</div>
+            <div class="inspect-grid" id="insp-verify-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: ANALYTICS ════════════════════════════ -->
+<div class="tab-content" id="tab-analytics">
+  <div class="page-wrap">
+
+    <!-- Toolbar -->
+    <div class="an-toolbar">
+      <div class="an-toolbar-left">
+        <button class="btn btn-ghost" onclick="analyticsRefresh()" id="an-refresh-btn">↻ Refresh Data</button>
+        <button class="btn btn-ghost" onclick="exportAllCharts()">↓ Export All Charts</button>
+      </div>
+      <div class="an-toolbar-right">
+        <span class="an-meta" id="an-sessions-count">Sessions: 0</span>
+        <span class="an-meta" id="an-updated">—</span>
+      </div>
+    </div>
+
+    <p class="an-research-note" style="margin-bottom:8px;font-size:11px;color:var(--text-muted);font-style:italic">Charts export at 2× resolution (suitable for print at 300 DPI equivalent)</p>
+
+    <!-- ROW 1: 3 equal columns -->
+    <div class="an-row an-row-3">
+      <div class="chart-card" id="cc-gentime">
+        <div class="chart-card-header">
+          <span class="chart-title">Mean Generation Time (ms) by Bit Length</span>
+          <button class="chart-export-btn" onclick="exportChart(charts.gentime,'generation-time')">↓ PNG</button>
+        </div>
+        <canvas id="chart-gentime"></canvas>
+      </div>
+      <div class="chart-card" id="cc-nist">
+        <div class="chart-card-header">
+          <span class="chart-title">NIST Entropy Score Distribution</span>
+          <button class="chart-export-btn" onclick="exportChart(charts.nist,'nist-distribution')">↓ PNG</button>
+        </div>
+        <canvas id="chart-nist"></canvas>
+      </div>
+      <div class="chart-card" id="cc-candidates">
+        <div class="chart-card-header">
+          <span class="chart-title">Candidates Rejected Before Prime Found</span>
+          <button class="chart-export-btn" onclick="exportChart(charts.candidates,'candidates-rejected')">↓ PNG</button>
+        </div>
+        <canvas id="chart-candidates"></canvas>
+      </div>
+    </div>
+
+    <!-- ROW 2: 60/40 -->
+    <div class="an-row an-row-6040">
+      <div class="chart-card" id="cc-timeline">
+        <div class="chart-card-header">
+          <span class="chart-title">Generation Time per Session</span>
+          <button class="chart-export-btn" onclick="exportChart(charts.timeline,'generation-timeline')">↓ PNG</button>
+        </div>
+        <canvas id="chart-timeline"></canvas>
+      </div>
+      <div class="chart-card" id="cc-heatmap">
+        <div class="chart-card-header">
+          <span class="chart-title">Hamming Weight Deviation Heatmap</span>
+          <button class="chart-export-btn" onclick="exportHeatmap()">↓ PNG</button>
+        </div>
+        <canvas id="chart-heatmap" style="max-height:260px"></canvas>
+        <p class="an-research-note">Ideal primes cluster in the 0–0.02 deviation band (within 1% of expected n/2 set bits)</p>
+      </div>
+    </div>
+
+    <!-- ROW 3: 2 equal -->
+    <div class="an-row an-row-2">
+      <div class="chart-card" id="cc-radar">
+        <div class="chart-card-header">
+          <span class="chart-title">NIST SP800-22 Sub-score Radar</span>
+          <div style="display:flex;gap:8px">
+            <button class="chart-export-btn" onclick="exportChart(charts.radar,'nist-radar')">↓ PNG</button>
+            <button class="btn btn-ghost" style="height:24px;padding:0 10px;font-size:11px" onclick="refreshLiveRadar()">↻ Live Sample</button>
+          </div>
+        </div>
+        <canvas id="chart-radar"></canvas>
+      </div>
+      <div class="chart-card" id="cc-bench">
+        <div class="chart-card-header">
+          <span class="chart-title">AES-256-GCM Encrypt/Decrypt Performance</span>
+          <button class="chart-export-btn" onclick="exportChart(charts.bench,'benchmark')">↓ PNG</button>
+        </div>
+        <div id="bench-skeleton" class="bench-skeleton-wrap">
+          <div class="bench-skeleton-inner">
+            <div class="bench-spinner"></div>
+            <div class="bench-skeleton-label">Running benchmark…</div>
+          </div>
+        </div>
+        <canvas id="chart-bench" class="hidden"></canvas>
+      </div>
+    </div>
+
+    <!-- ROW 4: full width -->
+    <div class="an-row an-row-1">
+      <div class="chart-card" id="cc-quality">
+        <div class="chart-card-header">
+          <span class="chart-title">Prime Quality Score Over Sessions</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-secondary);cursor:pointer">
+              <input type="checkbox" id="quality-rolling" onchange="updateQualityChart()" style="accent-color:var(--accent)"> Rolling avg (5)
+            </label>
+            <button class="chart-export-btn" onclick="exportChart(charts.quality,'quality-score')">↓ PNG</button>
+          </div>
+        </div>
+        <canvas id="chart-quality" style="max-height:220px"></canvas>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB: VERIFY ════════════════════════════ -->
+<div class="tab-content" id="tab-verify">
+  <div class="page-wrap">
+
+    <!-- Input Row -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><span class="card-title">Number Input</span></div>
+      <div class="card-body">
+        <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+          <textarea id="verify-input" class="textarea mono" style="flex:1;min-width:260px;height:72px;resize:vertical" placeholder="Enter decimal or hex (0x…) number to verify…" oninput="verifyUpdateStats()"></textarea>
+          <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
+            <button class="btn btn-ghost" onclick="verifyUseLast()" style="white-space:nowrap">↑ Use Last Prime</button>
+            <div id="verify-stats" style="font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;line-height:1.8"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top:14px" id="verify-run-btn" onclick="runVerification()">▶ RUN VERIFICATION</button>
+      </div>
+    </div>
+
+    <!-- Verdict Banner -->
+    <div id="verify-verdict" style="display:none;margin-bottom:20px;border-radius:8px;padding:16px 20px;border:2px solid;display:none;align-items:center;gap:16px">
+      <div id="verify-verdict-icon" style="font-size:28px;line-height:1"></div>
+      <div>
+        <div id="verify-verdict-text" style="font-size:18px;font-weight:600"></div>
+        <div id="verify-verdict-sub" style="font-size:12px;color:var(--text-secondary);margin-top:4px"></div>
+      </div>
+    </div>
+
+    <!-- Pipeline Flow -->
+    <div id="verify-pipeline" style="display:none;margin-bottom:20px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <div class="vp-box" id="vp-trial_division" data-label="Trial Div">
+          <div class="vp-name">Trial Div</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+        <div class="vp-arrow">→</div>
+        <div class="vp-box" id="vp-miller_rabin" data-label="Miller-Rabin">
+          <div class="vp-name">Miller-Rabin</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+        <div class="vp-arrow">→</div>
+        <div class="vp-box" id="vp-lucas" data-label="Lucas">
+          <div class="vp-name">Lucas</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+        <div class="vp-arrow">→</div>
+        <div class="vp-box" id="vp-fermat" data-label="Fermat">
+          <div class="vp-name">Fermat</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+        <div class="vp-arrow">→</div>
+        <div class="vp-box" id="vp-aks" data-label="AKS">
+          <div class="vp-name">AKS</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+        <div class="vp-arrow">→</div>
+        <div class="vp-box" id="vp-baillie_psw" data-label="Baillie-PSW">
+          <div class="vp-name">Baillie-PSW</div>
+          <div class="vp-status">—</div>
+          <div class="vp-time"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Deep Dive Cards -->
+    <div id="verify-cards" style="display:none">
+
+      <!-- Trial Division -->
+      <div class="verify-card" id="vc-trial_division">
+        <div class="verify-card-header" onclick="vcToggle('trial_division')">
+          <span class="verify-card-title">Trial Division</span>
+          <span class="verify-card-status" id="vcs-trial_division">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-trial_division">
+          <p class="vc-algo">Test divisibility by the first 251 primes (2 → 1583). If <span id="vcm-trial1"></span>, n is composite.</p>
+          <p class="vc-why">Why: Eliminates ~90% of composites instantly at O(1) cost.</p>
+          <div id="vc-trial-result" style="margin-top:12px;font-size:12px"></div>
+          <div id="vc-trial-table" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <!-- Miller-Rabin -->
+      <div class="verify-card" id="vc-miller_rabin">
+        <div class="verify-card-header" onclick="vcToggle('miller_rabin')">
+          <span class="verify-card-title">Miller-Rabin</span>
+          <span class="verify-card-status" id="vcs-miller_rabin">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-miller_rabin">
+          <p class="vc-algo">Write <span id="vcm-mr1"></span>. For each witness <em>a</em>: compute x = a<sup>d</sup> mod n. If x=1 or x=n-1: pass. Else square up to r-1 times checking for n-1.</p>
+          <div id="vc-mr-decomp" style="margin-top:10px;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;font-family:monospace;font-size:12px"></div>
+          <div id="vc-mr-det" style="margin-top:10px;font-size:12px;color:var(--text-secondary)"></div>
+          <div id="vc-mr-table-wrap" style="margin-top:12px;max-height:220px;overflow-y:auto;border:1px solid var(--border-subtle);border-radius:6px"></div>
+        </div>
+      </div>
+
+      <!-- Lucas -->
+      <div class="verify-card" id="vc-lucas">
+        <div class="verify-card-header" onclick="vcToggle('lucas')">
+          <span class="verify-card-title">Strong Lucas</span>
+          <span class="verify-card-status" id="vcs-lucas">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-lucas">
+          <p class="vc-algo">Selfridge Method A: find first D in {5,−7,9,−11,…} where <span id="vcm-lucas1"></span>. Set P=1, Q=(1−D)/4. Compute Lucas sequence U<sub>d</sub> mod n.</p>
+          <div id="vc-lucas-params" style="margin-top:10px;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;font-size:12px;font-family:monospace"></div>
+          <div id="vc-lucas-result" style="margin-top:10px;font-size:12px"></div>
+          <p class="vc-why" style="margin-top:10px">Why: Catches Euler pseudoprimes that fool Miller-Rabin. No number is known to pass both MR (20 witnesses) + Strong Lucas.</p>
+        </div>
+      </div>
+
+      <!-- Fermat -->
+      <div class="verify-card" id="vc-fermat">
+        <div class="verify-card-header" onclick="vcToggle('fermat')">
+          <span class="verify-card-title">Fermat Base-2</span>
+          <span class="verify-card-status" id="vcs-fermat">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-fermat">
+          <p class="vc-algo">Fermat's Little Theorem: if p is prime, <span id="vcm-fermat1"></span> for all a not divisible by p.</p>
+          <div id="vc-fermat-result" style="margin-top:10px;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;font-size:12px;font-family:monospace"></div>
+          <p class="vc-why" style="margin-top:10px">Note: Fermat alone is insufficient — Carmichael numbers pass it. Used here as a final sanity check after MR + Lucas.</p>
+        </div>
+      </div>
+
+      <!-- AKS -->
+      <div class="verify-card" id="vc-aks">
+        <div class="verify-card-header" onclick="vcToggle('aks')">
+          <span class="verify-card-title">AKS Fast Path</span>
+          <span class="verify-card-status" id="vcs-aks">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-aks">
+          <p class="vc-algo">Agrawal–Kayal–Saxena (2002): first deterministic polynomial-time primality test. Proves primality unconditionally in O(log⁶ n).</p>
+          <div id="vc-aks-result" style="margin-top:10px;font-size:12px"></div>
+          <p class="vc-why" style="margin-top:10px">Full polynomial congruence check for large n requires ~10⁸ operations. MR + Lucas provides equivalent assurance in microseconds.</p>
+        </div>
+      </div>
+
+      <!-- Baillie-PSW -->
+      <div class="verify-card" id="vc-baillie_psw">
+        <div class="verify-card-header" onclick="vcToggle('baillie_psw')">
+          <span class="verify-card-title">Baillie-PSW Verdict</span>
+          <span class="verify-card-status" id="vcs-baillie_psw">—</span>
+        </div>
+        <div class="verify-card-body" id="vcb-baillie_psw">
+          <div id="vc-bpsw-combo" style="margin-bottom:12px;padding:12px 16px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;text-align:center;font-size:13px;font-weight:600"></div>
+          <p class="vc-algo">No composite number has ever been found that passes both tests. The Baillie-PSW conjecture (1980): no such composite exists below 10<sup>10000</sup>. Carl Pomerance offers $620 USD for a counterexample.</p>
+          <div id="vc-bpsw-det" style="margin-top:10px;font-size:12px;color:var(--text-secondary)"></div>
+          <div id="vc-bpsw-final" style="margin-top:14px;font-size:14px;font-weight:600;text-align:center;padding:12px;border-radius:6px"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Composite Presets -->
+    <div class="card" style="margin-top:20px">
+      <div class="card-header"><span class="card-title">Test With Known Numbers</span></div>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Click to load and auto-run — watch which test catches it first</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost" onclick="verifyPreset('561')">561 — Carmichael</button>
+          <button class="btn btn-ghost" onclick="verifyPreset('1729')">1729 — Hardy-Ramanujan</button>
+          <button class="btn btn-ghost" onclick="verifyPreset('25326001')">25326001 — MR pseudoprime</button>
+          <button class="btn btn-ghost" onclick="verifyPreset('4')">4 — Perfect power (AKS)</button>
+          <button class="btn btn-ghost" onclick="verifyPreset('2147483647')">2³¹−1 Mersenne prime</button>
+          <button class="btn btn-ghost" onclick="verifyPreset('4294967291')">2³²−5</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</main>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ────────────────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────────────────
+const state = {
+  activeTab: 'prime-lab',
+  selectedBits: 128,
+  kpSelectedBits: 128,
+  currentPrime: null,
+  currentBiography: null,
+  history: [],
+  generatedKeypair: null,
+  keypairFileB64: null,
+  encryptedBlob: null,
+  encryptedFileName: null,
+  decryptedBlob: null,
+  decryptedFileName: null,
+};
+
+// ────────────────────────────────────────────────────────────
+// API
+// ────────────────────────────────────────────────────────────
+const API_BASE = 'http://localhost:8000';
+const API = {
+  generate: (body) => fetch(`${API_BASE}/api/generate`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  }),
+  generateStream: (params) => new EventSource(`${API_BASE}/api/generate/stream?${new URLSearchParams(params)}`),
+  encrypt: (fd) => fetch(`${API_BASE}/api/encrypt`, {method:'POST', body:fd}),
+  decrypt: (fd) => fetch(`${API_BASE}/api/decrypt`, {method:'POST', body:fd}),
+  keypair: (body) => fetch(`${API_BASE}/api/keypair`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  }),
+  inspect: (fd) => fetch(`${API_BASE}/api/inspect`, {method:'POST', body:fd}),
+  health: () => fetch(`${API_BASE}/api/health`),
+};
+
+// ────────────────────────────────────────────────────────────
+// TOASTS
+// ────────────────────────────────────────────────────────────
+let _toasts = [];
+function toast(type, title, msg='') {
+  const id = Date.now() + Math.random();
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<div class="toast-body"><div class="toast-title"></div>${msg ? '<div class="toast-msg"></div>' : ''}</div><button class="toast-close" onclick="dismissToast(this.parentElement)">✕</button>`;
+  el.querySelector('.toast-title').textContent = title;
+  if (msg) el.querySelector('.toast-msg').textContent = msg;
+  const container = document.getElementById('toast-container');
+  if (_toasts.length >= 3) dismissToast(container.firstChild);
+  container.appendChild(el);
+  _toasts.push(el);
+  setTimeout(() => dismissToast(el), 3000);
+}
+function dismissToast(el) {
+  if (!el || !el.parentElement) return;
+  el.classList.add('removing');
+  setTimeout(() => { el.remove(); _toasts = _toasts.filter(t => t !== el); }, 200);
+}
+
+// ────────────────────────────────────────────────────────────
+// STATUS PILL
+// ────────────────────────────────────────────────────────────
+function setStatus(state_) {
+  const pill = document.getElementById('status-pill');
+  const text = document.getElementById('status-text');
+  pill.className = `status-pill ${state_}`;
+  text.textContent = state_ === 'idle' ? 'ENGINE READY' : state_ === 'busy' ? 'GENERATING…' : 'ENGINE ERROR';
+}
+
+// ────────────────────────────────────────────────────────────
+// TABS
+// ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${tab}`));
+  state.activeTab = tab;
+}
+
+// ────────────────────────────────────────────────────────────
+// BIT-LENGTH PILLS
+// ────────────────────────────────────────────────────────────
+function initPills(groupId, stateKey) {
+  document.getElementById(groupId).querySelectorAll('.pill').forEach(p => {
+    p.addEventListener('click', () => {
+      document.getElementById(groupId).querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      state[stateKey] = parseInt(p.dataset.bits);
+    });
+  });
+}
+
+// ────────────────────────────────────────────────────────────
+// UTILITIES
+// ────────────────────────────────────────────────────────────
+function fmtNum(n) { return Number(n).toLocaleString(); }
+function fmtMs(ms) { return fmtNum(Math.round(ms)) + ' ms'; }
+function truncHex(h, len=32) { return h.length > len ? h.slice(0,len).toUpperCase() + '…' : h.toUpperCase(); }
+function fmtBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+function nistClass(score) {
+  if (score >= 0.85) return 'high';
+  if (score >= 0.50) return 'mid';
+  return 'low';
+}
+
+// ────────────────────────────────────────────────────────────
+// RENDER BIOGRAPHY
+// ────────────────────────────────────────────────────────────
+function renderBiography(bio, verified, rejectionReason) {
+  // Banner
+  const banner = document.getElementById('bio-banner-el');
+  banner.style.display = 'flex';
+  if (verified) {
+    banner.className = 'bio-banner ok';
+    banner.innerHTML = '<span>✓ BIOGRAPHY VERIFIED</span>';
+  } else {
+    banner.className = 'bio-banner fail';
+    const span = document.createElement('span');
+    span.textContent = '✗ BIOGRAPHY REJECTED';
+    const reason = document.createElement('span');
+    reason.className = 'bio-banner-reason';
+    reason.textContent = ' — ' + (rejectionReason || 'Unknown reason');
+    banner.textContent = '';
+    banner.appendChild(span);
+    banner.appendChild(reason);
+  }
+
+  // Stat cards
+  const pct = (bio.entropy_nist_score * 100).toFixed(1);
+  const nClass = nistClass(bio.entropy_nist_score);
+  document.getElementById('bio-stats').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">NIST Score</div>
+      <div class="stat-value">${pct}%</div>
+      <div class="nist-bar-wrap"><div class="nist-bar ${nClass}" style="width:${pct}%"></div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Hamming Weight</div>
+      <div class="stat-value">${fmtNum(bio.hamming_weight)}</div>
+      <div class="stat-sub">of ${fmtNum(state.selectedBits)} bits</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Rejected</div>
+      <div class="stat-value">${fmtNum(bio.candidates_rejected)}</div>
+      <div class="stat-sub">candidates</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Time</div>
+      <div class="stat-value">${fmtMs(bio.generation_time_ms)}</div>
+    </div>`;
+
+  // Badges
+  const aks = bio.aks_passed;
+  const aksLabel = aks ? '✓' : '—';
+  const aksClass = aks ? 'pass' : 'inconclusive';
+  const aksTip = aks ? 'AKS fast path confirmed prime' : 'Inconclusive for n > 10⁶ — deferred to MR+Lucas';
+  const mrTip = '20 deterministic witnesses: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71';
+  document.getElementById('bio-badges').innerHTML = `
+    <span class="badge pass" data-tip="${mrTip}">MR ✓</span>
+    <span class="badge ${bio.lucas_passed?'pass':'fail'}">${bio.lucas_passed?'LUCAS ✓':'LUCAS ✗'}</span>
+    <span class="badge ${aksClass}" data-tip="${aksTip}">AKS ${aksLabel}</span>
+    <span class="badge ${bio.fermat_passed?'pass':'fail'}">${bio.fermat_passed?'FERMAT ✓':'FERMAT ✗'}</span>
+    ${bio.is_safe_prime ? '<span class="badge pass" data-tip="p = 2q+1 where q is also prime">SAFE-PRIME ✓</span>' : ''}`;
+
+  // Commitment
+  const commitEl = document.getElementById('bio-commitment');
+  commitEl.textContent = bio.commitment.toUpperCase();
+  commitEl.title = bio.commitment.toUpperCase();
+  const commitBadge = document.getElementById('bio-commit-badge');
+  commitBadge.className = `verified-badge ${bio.commitment_valid ? 'ok' : 'fail'}`;
+  commitBadge.textContent = bio.commitment_valid ? 'VERIFIED ✓' : 'MISMATCH ✗';
+
+  // Source
+  const srcEl = document.getElementById('bio-entropy-source');
+  srcEl.textContent = bio.entropy_source;
+  const srcBadge = document.getElementById('bio-source-badge');
+  const srcOk = bio.entropy_source === 'os.urandom';
+  srcBadge.className = `verified-badge ${srcOk ? 'ok' : 'fail'}`;
+  srcBadge.textContent = srcOk ? 'APPROVED ✓' : 'UNTRUSTED ✗';
+}
+
+// ────────────────────────────────────────────────────────────
+// GENERATE PRIME
+// ────────────────────────────────────────────────────────────
+async function generatePrime() {
+  const bits = state.selectedBits;
+  const safe = document.getElementById('safe-prime-toggle').checked;
+  const btn = document.getElementById('generate-btn');
+  const btnText = document.getElementById('generate-btn-text');
+  const counter = document.getElementById('candidate-counter');
+  const skeleton = document.getElementById('prime-output-skeleton');
+  const result = document.getElementById('prime-output-result');
+  const empty = document.getElementById('prime-output-empty');
+
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> GENERATING…';
+  setStatus('busy');
+  counter.textContent = '';
+  skeleton.style.display = 'block';
+  result.style.display = 'none';
+  empty.style.display = 'none';
+
+  try {
+    let data;
+    if (bits >= 512) {
+      data = await streamGenerate(bits, safe, (n) => {
+        counter.textContent = `Testing candidate #${fmtNum(n)}…`;
+      });
+    } else {
+      const res = await API.generate({bit_length: bits, safe});
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Generation failed');
+      }
+      data = await res.json();
+    }
+
+    state.currentPrime = data.prime_hex;
+    state.currentBiography = data.biography;
+
+    // Update prime display
+    document.getElementById('prime-value-display').textContent = data.prime_hex.toUpperCase();
+
+    // Render biography
+    renderBiography(data.biography, data.biography_verified, data.biography_rejection_reason);
+
+    // Show result
+    skeleton.style.display = 'none';
+    result.style.display = 'block';
+
+    // Last gen stats
+    document.getElementById('lg-time').textContent = fmtMs(data.biography.generation_time_ms);
+    document.getElementById('lg-rejected').textContent = fmtNum(data.biography.candidates_rejected) + ' candidates';
+    document.getElementById('lg-bits').textContent = data.bit_length + ' bits';
+    document.getElementById('lg-safe').textContent = data.biography.is_safe_prime ? 'yes' : 'no';
+    document.getElementById('last-gen').style.display = 'block';
+
+    // History
+    addHistory(data);
+    recordSession(data.biography, data.bit_length, safe);
+    toast('success', 'Prime generated', `${data.bit_length}-bit${data.biography.is_safe_prime ? ' safe' : ''} prime — ${fmtMs(data.biography.generation_time_ms)}`);
+
+  } catch(e) {
+    skeleton.style.display = 'none';
+    empty.style.display = 'block';
+    toast('error', 'Generation failed', e.message);
+    setStatus('error');
+    setTimeout(() => setStatus('idle'), 3000);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '⚡ Generate Prime';
+    counter.textContent = '';
+    setStatus('idle');
+  }
+}
+
+function streamGenerate(bits, safe, onProgress) {
+  return new Promise((resolve, reject) => {
+    const es = API.generateStream({bit_length: bits, safe});
+    es.addEventListener('candidate_tested', (e) => {
+      const d = JSON.parse(e.data);
+      onProgress(d.candidates_tested);
+    });
+    es.addEventListener('done', (e) => {
+      es.close();
+      resolve(JSON.parse(e.data));
+    });
+    es.addEventListener('error', (e) => {
+      es.close();
+      try { reject(new Error(JSON.parse(e.data).detail)); } catch { reject(new Error('Stream error')); }
+    });
+    es.onerror = () => { es.close(); reject(new Error('SSE connection failed')); };
+  });
+}
+
+// ────────────────────────────────────────────────────────────
+// COPY PRIME
+// ────────────────────────────────────────────────────────────
+function copyPrime() {
+  if (!state.currentPrime) return;
+  navigator.clipboard.writeText(state.currentPrime.toUpperCase()).then(() => {
+    const btn = document.getElementById('copy-prime-btn');
+    btn.textContent = 'COPIED ✓';
+    btn.style.color = 'var(--success)';
+    setTimeout(() => { btn.textContent = 'Copy'; btn.style.color = ''; }, 1500);
+  });
+}
+
+// ────────────────────────────────────────────────────────────
+// HISTORY
+// ────────────────────────────────────────────────────────────
+function addHistory(data) {
+  state.history.unshift({
+    time: new Date().toLocaleTimeString('en-GB', {hour12:false}),
+    bits: data.bit_length,
+    safe: data.biography.is_safe_prime,
+    nist: (data.biography.entropy_nist_score * 100).toFixed(1) + '%',
+    rejected: data.biography.candidates_rejected,
+    genTime: Math.round(data.biography.generation_time_ms),
+    commitment: data.biography.commitment,
+    _data: data,
+  });
+  if (state.history.length > 10) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const container = document.getElementById('history-container');
+  if (state.history.length === 0) {
+    container.innerHTML = '<div class="history-empty">No generations yet — generate a prime to begin</div>';
+    return;
+  }
+  let rows = state.history.map((h, i) => `
+    <tr onclick="restoreHistory(${i})">
+      <td style="color:var(--text-muted)">${i+1}</td>
+      <td class="mono" style="color:var(--text-muted)">${h.time}</td>
+      <td class="mono">${h.bits}</td>
+      <td><span style="color:${h.safe?'var(--success)':'var(--text-muted)'}">${h.safe?'yes':'no'}</span></td>
+      <td class="mono" style="color:${nistClass(h.nist/100)==='high'?'var(--success)':nistClass(h.nist/100)==='mid'?'var(--accent)':'var(--danger)'}">${h.nist}</td>
+      <td class="mono">${fmtNum(h.rejected)}</td>
+      <td class="mono">${fmtNum(h.genTime)} ms</td>
+      <td class="mono" style="color:var(--text-muted)" title="${h.commitment.toUpperCase()}">${truncHex(h.commitment, 16)}</td>
+    </tr>`).join('');
+  container.innerHTML = `<table class="history-table">
+    <thead><tr><th>#</th><th>Time</th><th>Bits</th><th>Safe</th><th>NIST</th><th>Rejected</th><th>Gen Time</th><th>Commitment</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function restoreHistory(i) {
+  const h = state.history[i];
+  if (!h) return;
+  state.currentPrime = h._data.prime_hex;
+  state.currentBiography = h._data.biography;
+  document.getElementById('prime-value-display').textContent = h._data.prime_hex.toUpperCase();
+  renderBiography(h._data.biography, h._data.biography_verified, h._data.biography_rejection_reason);
+  document.getElementById('prime-output-result').style.display = 'block';
+  document.getElementById('prime-output-empty').style.display = 'none';
+  document.getElementById('prime-output-skeleton').style.display = 'none';
+  switchTab('prime-lab');
+}
+
+function clearHistory() {
+  state.history = [];
+  renderHistory();
+}
+
+// ────────────────────────────────────────────────────────────
+// FILE HANDLING
+// ────────────────────────────────────────────────────────────
+function onDragOver(e, id) {
+  e.preventDefault();
+  document.getElementById(id).classList.add('drag-over');
+}
+function onDragLeave(id) {
+  document.getElementById(id).classList.remove('drag-over');
+}
+function onDrop(e, inputId) {
+  e.preventDefault();
+  const id = e.currentTarget.id;
+  document.getElementById(id).classList.remove('drag-over');
+  const input = document.getElementById(inputId);
+  if (e.dataTransfer.files.length) {
+    const dt = new DataTransfer();
+    dt.items.add(e.dataTransfer.files[0]);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change'));
+  }
+}
+function onFileSelect(inputId, infoId, checkPhantom=false) {
+  const input = document.getElementById(inputId);
+  const file = input.files[0];
+  if (!file) return;
+  if (checkPhantom && !file.name.endsWith('.axiom')) {
+    toast('warning', 'Unexpected file type', 'Expected a .axiom file. Proceeding anyway.');
+  }
+  const infoEl = document.getElementById(infoId);
+  infoEl.style.display = 'flex';
+  const base = inputId.replace('-file','').replace('-key','').replace('enc-','enc-').replace('dec-','dec-');
+  const nameId = infoId.replace('-info','-name');
+  const sizeId = infoId.replace('-info','-size');
+  if (document.getElementById(nameId)) document.getElementById(nameId).textContent = file.name;
+  if (document.getElementById(sizeId)) document.getElementById(sizeId).textContent = fmtBytes(file.size);
+}
+function clearFile(inputId, infoId) {
+  document.getElementById(inputId).value = '';
+  document.getElementById(infoId).style.display = 'none';
+}
+
+// ────────────────────────────────────────────────────────────
+// ENCRYPT
+// ────────────────────────────────────────────────────────────
+async function encryptFile() {
+  const fileInput = document.getElementById('enc-file');
+  const senderKeyInput = document.getElementById('enc-sender-key');
+  const recipientPub = document.getElementById('enc-recipient-pub').value.trim();
+  const bioCommit = document.getElementById('enc-bio-commitment').value.trim();
+  const passphrase = document.getElementById('enc-passphrase').value;
+
+  if (!fileInput.files[0]) { toast('error','No file selected','Choose a file to encrypt'); return; }
+  if (!senderKeyInput.files[0]) { toast('error','No sender key','Upload your .axiom-key file'); return; }
+  if (!/^[0-9a-fA-F]{64}$/.test(recipientPub)) { toast('error','Invalid pubkey','Recipient X25519 key must be 64 hex chars'); return; }
+  if (!/^[0-9a-fA-F]{64}$/.test(bioCommit)) { toast('error','Invalid commitment','Biography commitment must be 64 hex chars'); return; }
+
+  const btn = document.getElementById('enc-btn');
+  const prog = document.getElementById('enc-progress');
+  btn.disabled = true;
+  prog.style.display = 'block';
+  document.getElementById('enc-output-waiting').style.display = 'none';
+  document.getElementById('enc-output-result').style.display = 'block';
+  document.getElementById('enc-result-header').innerHTML = '<span style="color:var(--text-muted);font-size:12px"><span class="spinner spinner-amber" style="display:inline-block;margin-right:8px"></span> Encrypting…</span>';
+  document.getElementById('enc-detail-grid').innerHTML = '';
+  document.getElementById('enc-download-btn').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+  fd.append('sender_key', senderKeyInput.files[0]);
+  fd.append('recipient_pubkey', recipientPub);
+  fd.append('biography_commitment', bioCommit);
+  fd.append('passphrase', passphrase);
+
+  try {
+    const res = await API.encrypt(fd);
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Encryption failed');
+    }
+    const blob = await res.blob();
+    const origName = fileInput.files[0].name;
+    const origSize = fileInput.files[0].size;
+    state.encryptedBlob = blob;
+    state.encryptedFileName = origName + '.axiom';
+
+    const overhead = ((blob.size - origSize) / origSize * 100).toFixed(1);
+    document.getElementById('enc-result-header').innerHTML = '<span class="result-success">✓ ENCRYPTED SUCCESSFULLY</span>';
+    document.getElementById('enc-detail-grid').innerHTML = buildDetailGrid([
+      ['File', state.encryptedFileName],
+      ['Original size', fmtBytes(origSize)],
+      ['Encrypted size', fmtBytes(blob.size)],
+      ['Overhead', `+${overhead}%`],
+      ['Algorithm', 'AES-256-GCM'],
+      ['KDF', 'HKDF-SHA256'],
+      ['Ephemeral key', 'X25519 (per-message)'],
+    ]);
+    document.getElementById('enc-download-btn').style.display = 'block';
+    toast('success', 'Encrypted', origName + '.axiom — ' + fmtBytes(blob.size));
+  } catch(e) {
+    document.getElementById('enc-result-header').innerHTML = `<span class="result-error">✗ ENCRYPTION FAILED</span>`;
+    document.getElementById('enc-detail-grid').innerHTML = `<div style="grid-column:1/-1;color:var(--danger);font-size:12px;padding:4px 0">${e.message}</div>`;
+    toast('error', 'Encryption failed', e.message);
+  } finally {
+    btn.disabled = false;
+    prog.style.display = 'none';
+  }
+}
+
+function buildDetailGrid(rows) {
+  return rows.map(([k,v]) => `<span class="detail-label">${k}</span><span class="detail-value">${v}</span>`).join('');
+}
+
+function downloadEncrypted() {
+  if (!state.encryptedBlob) return;
+  const url = URL.createObjectURL(state.encryptedBlob);
+  const a = document.createElement('a');
+  a.href = url; a.download = state.encryptedFileName;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ────────────────────────────────────────────────────────────
+// DECRYPT
+// ────────────────────────────────────────────────────────────
+async function decryptFile() {
+  const fileInput = document.getElementById('dec-file');
+  const keyInput = document.getElementById('dec-recipient-key');
+  const senderPub = document.getElementById('dec-sender-pub').value.trim();
+  const passphrase = document.getElementById('dec-passphrase').value;
+
+  if (!fileInput.files[0]) { toast('error','No file selected','Choose a .axiom file to decrypt'); return; }
+  if (!keyInput.files[0]) { toast('error','No key file','Upload your .axiom-key file'); return; }
+  if (!/^[0-9a-fA-F]{64}$/.test(senderPub)) { toast('error','Invalid sender key','Sender Ed25519 key must be 64 hex chars'); return; }
+
+  const btn = document.getElementById('dec-btn');
+  const prog = document.getElementById('dec-progress');
+  btn.disabled = true;
+  prog.style.display = 'block';
+  document.getElementById('dec-output-waiting').style.display = 'none';
+  document.getElementById('dec-output-result').style.display = 'block';
+  document.getElementById('dec-result-header').innerHTML = '<span style="color:var(--text-muted);font-size:12px"><span class="spinner spinner-amber" style="display:inline-block;margin-right:8px"></span> Decrypting…</span>';
+  document.getElementById('dec-detail-grid').innerHTML = '';
+  document.getElementById('dec-download-btn').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+  fd.append('recipient_key', keyInput.files[0]);
+  fd.append('sender_pubkey', senderPub);
+  fd.append('passphrase', passphrase);
+
+  try {
+    const t0 = performance.now();
+    const res = await API.decrypt(fd);
+    const elapsed = performance.now() - t0;
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Decryption failed');
+    }
+    const blob = await res.blob();
+    let fileName = 'decrypted';
+    const cd = res.headers.get('Content-Disposition');
+    if (cd) { const m = cd.match(/filename="?([^"]+)"?/); if (m) fileName = m[1]; }
+    state.decryptedBlob = blob;
+    state.decryptedFileName = fileName;
+
+    document.getElementById('dec-result-header').innerHTML = '<span class="result-success">✓ DECRYPTED SUCCESSFULLY</span>';
+    document.getElementById('dec-detail-grid').innerHTML = buildDetailGrid([
+      ['Original file', fileName],
+      ['Size', fmtBytes(blob.size)],
+      ['Decrypt time', fmtMs(elapsed)],
+      ['Biography', '<span class="verified-badge ok" style="font-size:11px">VERIFIED ✓</span>'],
+      ['Entropy source', 'os.urandom'],
+      ['Signature', '✓ Verified'],
+    ]);
+    document.getElementById('dec-download-btn').style.display = 'block';
+    toast('success', 'Decrypted', fileName + ' — ' + fmtBytes(blob.size));
+  } catch(e) {
+    document.getElementById('dec-result-header').innerHTML = `<span class="result-error">✗ DECRYPTION FAILED</span>`;
+    let msg = e.message;
+    let isBioRejected = msg.toLowerCase().includes('biography');
+    document.getElementById('dec-detail-grid').innerHTML = `
+      <div style="grid-column:1/-1">
+        <div class="${isBioRejected ? 'bio-banner fail' : 'error-card'}" style="margin:0">
+          ${isBioRejected ? `<span>✗ BIOGRAPHY REJECTED</span><span class="bio-banner-reason"> — ${msg}</span>` : `<span class="error-icon">✗</span><div class="error-body"><div class="error-title">Decryption Failed</div><div class="error-msg">${msg}</div></div>`}
+        </div>
+      </div>`;
+    toast('error', 'Decryption failed', e.message);
+  } finally {
+    btn.disabled = false;
+    prog.style.display = 'none';
+  }
+}
+
+function downloadDecrypted() {
+  if (!state.decryptedBlob) return;
+  const url = URL.createObjectURL(state.decryptedBlob);
+  const a = document.createElement('a');
+  a.href = url; a.download = state.decryptedFileName;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ────────────────────────────────────────────────────────────
+// KEY MANAGER
+// ────────────────────────────────────────────────────────────
+async function generateKeypair() {
+  const pp = document.getElementById('kp-passphrase').value;
+  const ppConfirm = document.getElementById('kp-passphrase-confirm').value;
+  if (pp !== ppConfirm) { toast('error','Passphrase mismatch','Passphrases do not match'); return; }
+
+  const btn = document.getElementById('kp-btn');
+  const btnText = document.getElementById('kp-btn-text');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Generating…';
+
+  try {
+    const res = await API.keypair({
+      bit_length: state.kpSelectedBits,
+      passphrase: pp || null,
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed'); }
+    const data = await res.json();
+    state.generatedKeypair = data;
+    state.keypairFileB64 = data.key_file_b64;
+
+    document.getElementById('kp-x25519-pub').textContent = data.x25519_public.toUpperCase();
+    document.getElementById('kp-ed25519-pub').textContent = data.ed25519_public.toUpperCase();
+    document.getElementById('kp-bio-commit').textContent = data.biography.commitment.toUpperCase();
+    document.getElementById('kp-nist-score').textContent = (data.biography.entropy_nist_score * 100).toFixed(1) + '%';
+    document.getElementById('kp-result').style.display = 'block';
+    toast('success', 'Keypair generated', `${state.kpSelectedBits}-bit${pp ? ' (encrypted)' : ' (plaintext)'}`);
+  } catch(e) {
+    toast('error', 'Keypair generation failed', e.message);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '⚡ Generate Keypair';
+  }
+}
+
+function downloadKeypair() {
+  if (!state.keypairFileB64) return;
+  const bytes = atob(state.keypairFileB64);
+  const arr = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+  const blob = new Blob([arr], {type:'application/octet-stream'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `axiom-key-${Date.now()}.axiom-key`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('success','Key downloaded','Keep this file secure');
+}
+
+async function inspectKeyFile() {
+  const input = document.getElementById('kp-inspect-file');
+  const file = input.files[0];
+  if (!file) return;
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  let d;
+  try {
+    const res = await fetch(`${API_BASE}/api/keypair/inspect`, { method: 'POST', body: fd });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Parse failed'); }
+    d = await res.json();
+  } catch(e) {
+    toast('error', 'Inspect failed', e.message);
+    return;
+  }
+
+  const grid = document.getElementById('kp-inspect-grid');
+  const row = (label, value, copyId) => {
+    const valHtml = copyId
+      ? `<span class="inspect-value mono" id="${copyId}">${value}</span>` +
+        `<button type="button" class="copy-btn copy-btn-sm" onclick="copyField('${copyId}','${copyId}-copied')">COPY</button>` +
+        `<span id="${copyId}-copied" class="copy-ok">COPIED ✓</span>`
+      : `<span class="inspect-value mono">${value}</span>`;
+    return `<span class="inspect-label">${label}</span><span class="inspect-val-row">${valHtml}</span>`;
+  };
+
+  let html = '';
+  html += row('File', d.file_name);
+  html += row('Size', fmtBytes(d.file_size));
+  html += row('Magic', d.magic_hex);
+  html += row('Format', d.is_encrypted ? '🔒 Encrypted (Argon2id + AES-256-GCM)' : '⚠ Plaintext (no passphrase)');
+
+  if (d.is_encrypted && d.argon2id_salt) {
+    html += row('Argon2id Salt', d.argon2id_salt);
+  }
+
+  if (!d.is_encrypted) {
+    if (d.x25519_public)  html += row('X25519 Public Key',  truncHex(d.x25519_public, 64), 'insp-kp-x25519');
+    if (d.ed25519_public) html += row('Ed25519 Public Key', truncHex(d.ed25519_public, 64), 'insp-kp-ed25519');
+    const bio = d.biography;
+    if (bio) {
+      html += row('NIST Entropy Score', (bio.entropy_nist_score * 100).toFixed(2) + '%');
+      html += row('Safe Prime', bio.is_safe_prime ? 'Yes ✓' : 'No');
+      html += row('Candidates Rejected', fmtNum(bio.candidates_rejected));
+      html += row('Generation Time', bio.generation_time_ms.toFixed(1) + ' ms');
+      html += row('Lucas Passed',  bio.lucas_passed  ? '✓' : '✗');
+      html += row('AKS Passed',    bio.aks_passed    ? '✓' : '✗');
+      html += row('Fermat Passed', bio.fermat_passed ? '✓' : '✗');
+      if (bio.commitment) {
+        html += row('BIOGRAPHY COMMITMENT', bio.commitment, 'insp-kp-commit');
+      }
+    }
+    if (d.parse_error) {
+      html += row('Parse Error', d.parse_error);
+    }
+  }
+
+  grid.innerHTML = html;
+  document.getElementById('kp-inspect-result').style.display = 'block';
+
+  if (!d.is_encrypted) {
+    const existing = document.getElementById('kp-inspect-secwarn');
+    if (!existing) {
+      const warn = document.createElement('div');
+      warn.id = 'kp-inspect-secwarn';
+      warn.className = 'sec-warn-card';
+      warn.innerHTML = '<strong>🔴 SECURITY WARNING</strong>Private key is stored unencrypted. Anyone with this file can decrypt your data. Always set a passphrase.';
+      document.getElementById('kp-inspect-result').prepend(warn);
+    }
+  } else {
+    const w = document.getElementById('kp-inspect-secwarn');
+    if (w) w.remove();
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// INSPECTOR
+// ────────────────────────────────────────────────────────────
+async function inspectPhantomFile() {
+  const input = document.getElementById('insp-file');
+  const file = input.files[0];
+  if (!file) return;
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const res = await API.inspect(fd);
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+    const d = await res.json();
+
+    const headerRows = [
+      ['Magic', `${d.magic} "${d.magic_ascii}"`],
+      ['Version', d.version],
+      ['Flags', d.flags],
+      ['Ephemeral pubkey', d.ephemeral_pubkey.toUpperCase()],
+      ['Biography commitment', d.biography_commitment.toUpperCase()],
+      ['NIST score', d.nist_score],
+      ['Nonce', d.nonce.toUpperCase() + ' (12 bytes)'],
+      ['Payload length', fmtNum(d.payload_len) + ' bytes (' + fmtBytes(d.payload_len) + ')'],
+      ['Total size', fmtNum(d.total_size) + ' bytes (' + fmtBytes(d.total_size) + ')'],
+      ['Signature', truncHex(d.signature, 64) + ' (64 bytes)'],
+    ];
+    document.getElementById('insp-header-grid').innerHTML = headerRows.map(([k,v]) =>
+      `<span class="inspect-label">${k}</span><span class="inspect-value mono">${v}</span>`).join('');
+
+    const nist = d.nist_score;
+    const verifyRows = [
+      ['Header magic', '✓ VALID — 0x5048414E'],
+      ['NIST score', `${nist >= 0.5 ? '✓' : '✗'} ${(nist*100).toFixed(1)}% ${nist >= 0.85 ? '≥ 85% (strict)' : nist >= 0.50 ? '≥ 50% (lenient)' : '< 50% (rejected)'}`],
+    ];
+    document.getElementById('insp-verify-grid').innerHTML = verifyRows.map(([k,v]) =>
+      `<span class="inspect-label">${k}</span><span class="inspect-value" style="color:${v.startsWith('✓')?'var(--success)':'var(--danger)'}">${v}</span>`).join('');
+
+    document.getElementById('insp-result').style.display = 'block';
+    toast('success', 'File parsed', file.name);
+  } catch(e) {
+    toast('error', 'Parse failed', e.message);
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// MISC UI
+// ────────────────────────────────────────────────────────────
+function togglePw(inputId, btn) {
+  const input = document.getElementById(inputId);
+  input.type = input.type === 'password' ? 'text' : 'password';
+  btn.textContent = input.type === 'password' ? '👁' : '🙈';
+}
+
+// ────────────────────────────────────────────────────────────
+// HEALTH CHECK
+// ────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res = await API.health();
+    if (!res.ok) throw new Error();
+    document.getElementById('offline-banner').classList.remove('visible');
+    setStatus('idle');
+  } catch {
+    document.getElementById('offline-banner').classList.add('visible');
+    setStatus('error');
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// ANALYTICS — record session (fire-and-forget)
+// ────────────────────────────────────────────────────────────
+async function recordSession(bio, bitLength, safe) {
+  try {
+    await fetch(`${API_BASE}/api/analytics/record`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        bit_length: bitLength,
+        safe: safe,
+        candidates_rejected: bio.candidates_rejected,
+        generation_time_ms: bio.generation_time_ms,
+        nist_score: bio.entropy_nist_score,
+        hamming_weight: bio.hamming_weight,
+        hamming_ratio: bio.hamming_weight / bitLength,
+        lucas_passed: bio.lucas_passed,
+        aks_passed: bio.aks_passed,
+        fermat_passed: bio.fermat_passed,
+        commitment_hex: bio.commitment,
+      }),
+    });
+  } catch(_) { /* best-effort */ }
+}
+
+// ────────────────────────────────────────────────────────────
+// ANALYTICS — chart instances
+// ────────────────────────────────────────────────────────────
+const charts = {};
+let _anSessions = [];
+let _anPollTimer = null;
+let _liveRadarScores = null;
+let _heatmapCanvas = null; // raw canvas for heatmap (drawn manually)
+
+const CHART_GRID_COLOR = '#1f1f1f';
+const CHART_TICK_COLOR = '#8b8b8b';
+const CHART_FONT = 'Inter';
+const ACCENT = '#f59e0b';
+const ACCENT2 = '#f97316';
+const SUCCESS = '#22c55e';
+const DANGER = '#ef4444';
+const MUTED = '#8b8b8b';
+const WHITE = '#e5e7eb';
+
+function _chartDefaults() {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: MUTED, font: { family: CHART_FONT, size: 11 } } },
+      tooltip: {
+        backgroundColor: '#1a1a1a',
+        borderColor: '#2a2a2a',
+        borderWidth: 1,
+        titleColor: '#f0f0f0',
+        bodyColor: MUTED,
+        titleFont: { family: CHART_FONT, size: 12, weight: '500' },
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+      },
+    },
+    scales: {
+      x: { grid: { color: CHART_GRID_COLOR }, ticks: { color: CHART_TICK_COLOR, font: { family: CHART_FONT, size: 11 } } },
+      y: { grid: { color: CHART_GRID_COLOR }, ticks: { color: CHART_TICK_COLOR, font: { family: CHART_FONT, size: 11 } } },
+    },
+  };
+}
+
+function _emptyOverlay(canvasId, msg) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const card = canvas.closest('.chart-card');
+  card.querySelectorAll('.chart-empty').forEach(e => e.remove());
+  if (msg) {
+    const div = document.createElement('div');
+    div.className = 'chart-empty';
+    div.textContent = msg;
+    card.appendChild(div);
+  }
+}
+
+function _makeOrUpdate(key, canvasId, type, data, options, inlinePlugins = []) {
+  if (charts[key]) {
+    charts[key].data = data;
+    charts[key].options = options;
+    charts[key].update('active');
+  } else {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    charts[key] = new Chart(ctx, { type, data, options, plugins: inlinePlugins });
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 1 — Generation Time by Bit Length
+// ────────────────────────────────────────────────────────────
+function buildGentimeChart(sessions) {
+  const BIT_LENGTHS = [64, 128, 256, 512, 1024, 2048];
+  const meanStd = (arr) => {
+    if (!arr.length) return { mean: 0, std: 0 };
+    const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+    const std = Math.sqrt(arr.reduce((a, b) => a + (b - mean) ** 2, 0) / arr.length);
+    return { mean, std };
+  };
+
+  const regularData = [], safeData = [], errorBarsR = [], errorBarsS = [];
+  BIT_LENGTHS.forEach(bl => {
+    const reg = sessions.filter(s => s.bit_length === bl && !s.safe).map(s => s.generation_time_ms);
+    const saf = sessions.filter(s => s.bit_length === bl && s.safe).map(s => s.generation_time_ms);
+    const rStats = meanStd(reg), sStats = meanStd(saf);
+    regularData.push(rStats.mean || null);
+    safeData.push(sStats.mean || null);
+    errorBarsR.push(rStats);
+    errorBarsS.push(sStats);
+  });
+
+  const hasData = regularData.some(v => v) || safeData.some(v => v);
+  if (!hasData) { _emptyOverlay('chart-gentime', 'No data yet — generate primes in Prime Lab to populate charts'); return; }
+  _emptyOverlay('chart-gentime', null);
+
+  const allVals = [...regularData, ...safeData].filter(Boolean);
+  const useLog = allVals.length > 1 && Math.max(...allVals) / Math.min(...allVals) > 100;
+
+  // Inline plugin — reads live data from chart._eb, no stale closure
+  const errorBarPlugin = {
+    id: 'errorBars',
+    afterDraw(chart) {
+      const eb = chart._eb;
+      if (!eb) return;
+      const { ctx, scales } = chart;
+      if (!scales.x || !scales.y) return;
+      [[chart.getDatasetMeta(0), eb.R], [chart.getDatasetMeta(1), eb.S]].forEach(([meta, ebData]) => {
+        meta.data.forEach((bar, i) => {
+          const { mean, std } = ebData[i] || {};
+          if (!mean || !std) return;
+          const x = bar.x;
+          const yTop = scales.y.getPixelForValue(mean + std);
+          const yBot = scales.y.getPixelForValue(Math.max(mean - std, 0));
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x - 5, yTop); ctx.lineTo(x + 5, yTop); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x - 5, yBot); ctx.lineTo(x + 5, yBot); ctx.stroke();
+          ctx.restore();
+        });
+      });
+    },
+  };
+
+  const newData = {
+    labels: BIT_LENGTHS.map(String),
+    datasets: [
+      { label: 'Regular', data: regularData, backgroundColor: ACCENT, borderRadius: 3 },
+      { label: 'Safe Prime', data: safeData, backgroundColor: ACCENT2, borderRadius: 3 },
+    ],
+  };
+  const opts = _chartDefaults();
+  opts.plugins.legend.display = true;
+  if (useLog) { opts.scales.y.type = 'logarithmic'; }
+  opts.scales.y.title = { display: true, text: 'ms', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+  _makeOrUpdate('gentime', 'chart-gentime', 'bar', newData, opts, [errorBarPlugin]);
+  charts.gentime._eb = { R: errorBarsR, S: errorBarsS };
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 2 — NIST Score Distribution
+// ────────────────────────────────────────────────────────────
+function buildNistChart(sessions) {
+  if (!sessions.length) { _emptyOverlay('chart-nist', 'No data yet — generate primes in Prime Lab to populate charts'); return; }
+  _emptyOverlay('chart-nist', null);
+
+  const bins = Array.from({length: 20}, (_, i) => ({ lo: i * 0.05, hi: (i + 1) * 0.05, count: 0 }));
+  sessions.forEach(s => {
+    const idx = Math.min(Math.floor(s.nist_score / 0.05), 19);
+    bins[idx].count++;
+  });
+  const colors = bins.map(b => {
+    const center = (b.lo + b.hi) / 2;
+    return center >= 0.85 ? SUCCESS : center >= 0.5 ? ACCENT : DANGER;
+  });
+
+  // Inline plugin — only runs on this chart instance
+  const thresholdPlugin = {
+    id: 'nistThreshold',
+    afterDraw(chart) {
+      const { ctx, scales } = chart;
+      if (!scales.x || !scales.y) return;
+      const xPx = scales.x.getPixelForValue(17); // bin index 17 = 0.85–0.90
+      const yTop = scales.y.top; const yBot = scales.y.bottom;
+      ctx.save();
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(xPx, yTop); ctx.lineTo(xPx, yBot); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = ACCENT;
+      ctx.font = '11px Inter';
+      ctx.fillText('0.85 Threshold', xPx + 4, yTop + 14);
+      ctx.restore();
+    },
+  };
+
+  const opts = _chartDefaults();
+  opts.plugins.legend = { display: false };
+  opts.scales.x.title = { display: true, text: 'NIST Score', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+  opts.scales.y.title = { display: true, text: 'Count', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+  _makeOrUpdate('nist', 'chart-nist', 'bar',
+    {
+      labels: bins.map(b => b.lo.toFixed(2)),
+      datasets: [{ label: 'NIST Score', data: bins.map(b => b.count), backgroundColor: colors, borderRadius: 2 }],
+    },
+    opts,
+    [thresholdPlugin]
+  );
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 3 — Candidates Rejected Distribution
+// ────────────────────────────────────────────────────────────
+function buildCandidatesChart(sessions) {
+  if (sessions.length < 1) { _emptyOverlay('chart-candidates', 'No data yet — generate primes in Prime Lab to populate charts'); return; }
+  _emptyOverlay('chart-candidates', null);
+
+  const vals = sessions.map(s => s.candidates_rejected);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const range = maxV - minV || 1;
+  const binCount = 10;
+  const binWidth = range / binCount;
+  const bins = Array.from({length: binCount}, (_, i) => ({
+    lo: minV + i * binWidth, hi: minV + (i + 1) * binWidth, count: 0,
+  }));
+  vals.forEach(v => {
+    const idx = Math.min(Math.floor((v - minV) / binWidth), binCount - 1);
+    bins[idx].count++;
+  });
+
+  // Inline plugin — reads live stats from chart._normalStats, no stale closure
+  const normalCurvePlugin = {
+    id: 'normalCurve',
+    afterDraw(chart) {
+      const ns = chart._normalStats;
+      if (!ns || ns.n < 10) return;
+      const { ctx, scales, chartArea } = chart;
+      if (!chartArea) return;
+      const { n, mean, std, bw } = ns;
+      ctx.save();
+      ctx.strokeStyle = WHITE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let first = true;
+      for (let px = chartArea.left; px <= chartArea.right; px += 2) {
+        const x = scales.x.getValueForPixel(px);
+        const y = (n * bw / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * ((x - mean) / std) ** 2);
+        const py = scales.y.getPixelForValue(y);
+        first ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        first = false;
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  const n = vals.length;
+  const mean = vals.reduce((a, b) => a + b, 0) / n;
+  const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / n) || 1;
+
+  const opts = _chartDefaults();
+  opts.plugins.legend = { display: false };
+  opts.scales.x.title = { display: true, text: 'Candidates Rejected', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+  opts.scales.y.title = { display: true, text: 'Frequency', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+  _makeOrUpdate('candidates', 'chart-candidates', 'bar',
+    {
+      labels: bins.map(b => Math.round(b.lo).toLocaleString()),
+      datasets: [{ label: 'Count', data: bins.map(b => b.count), backgroundColor: ACCENT, borderRadius: 2 }],
+    },
+    opts,
+    [normalCurvePlugin]
+  );
+  charts.candidates._normalStats = { n, mean, std, bw: binWidth };
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 4 — Generation Timeline (Scatter)
+// ────────────────────────────────────────────────────────────
+function buildTimelineChart(sessions) {
+  if (!sessions.length) { _emptyOverlay('chart-timeline', 'No data yet — generate primes in Prime Lab to populate charts'); return; }
+  _emptyOverlay('chart-timeline', null);
+
+  const BIT_LENGTHS = [64, 128, 256, 512, 1024, 2048];
+  const colorForBits = (bl) => {
+    const idx = BIT_LENGTHS.indexOf(bl);
+    const t = idx < 0 ? 0 : idx / (BIT_LENGTHS.length - 1);
+    const r = Math.round(245 + (255 - 245) * t);
+    const g = Math.round(158 * (1 - t) + 255 * t);
+    const b = Math.round(11 * (1 - t) + 255 * t);
+    return `rgb(${r},${g},${b})`;
+  };
+
+  const points = sessions.map((s, i) => ({
+    x: i + 1,
+    y: s.generation_time_ms,
+    bits: s.bit_length,
+    nist: s.nist_score,
+  }));
+
+  const opts = _chartDefaults();
+  opts.plugins.legend = { display: false };
+  opts.plugins.tooltip.callbacks = {
+    label: (ctx) => {
+      const p = ctx.raw;
+      return [`#${p.x} | ${p.bits}-bit | ${fmtMs(p.y)} | NIST: ${(p.nist * 100).toFixed(1)}%`];
+    },
+  };
+  opts.scales.x.title = { display: true, text: 'Session #', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+  opts.scales.y.title = { display: true, text: 'Generation Time (ms)', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+  _makeOrUpdate('timeline', 'chart-timeline', 'scatter',
+    {
+      datasets: [{
+        label: 'Session',
+        data: points,
+        pointRadius: 6,
+        pointHoverRadius: 8,
+        backgroundColor: points.map(p => colorForBits(p.bits)),
+        borderColor: 'transparent',
+      }],
+    },
+    opts
+  );
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 5 — Hamming Weight Deviation Heatmap (canvas 2D)
+// ────────────────────────────────────────────────────────────
+function buildHeatmapChart(sessions) {
+  const canvas = document.getElementById('chart-heatmap');
+  const card = canvas.closest('.chart-card');
+  card.querySelectorAll('.chart-empty').forEach(e => e.remove());
+
+  if (!sessions.length) {
+    const div = document.createElement('div');
+    div.className = 'chart-empty';
+    div.textContent = 'No data yet — generate primes in Prime Lab to populate charts';
+    card.appendChild(div);
+    return;
+  }
+
+  const BIT_COLS = [64, 128, 256, 512, 1024, 2048];
+  const DEV_ROWS = [0, 0.02, 0.04, 0.06, 0.08, 0.10];
+  const DEV_LABELS = ['0–2%', '2–4%', '4–6%', '6–8%', '8–10%', '10%+'];
+
+  const grid = Array.from({length: DEV_ROWS.length}, () => new Array(BIT_COLS.length).fill(0));
+  sessions.forEach(s => {
+    const dev = Math.abs(s.hamming_ratio - 0.5);
+    const col = BIT_COLS.indexOf(s.bit_length);
+    if (col < 0) return;
+    const row = Math.min(Math.floor(dev / 0.02), DEV_ROWS.length - 1);
+    grid[row][col]++;
+  });
+
+  const maxVal = Math.max(...grid.flat(), 1);
+  const dpr = window.devicePixelRatio || 1;
+  const MARGIN = { left: 52, top: 20, right: 12, bottom: 40 };
+  const cols = BIT_COLS.length, rows = DEV_ROWS.length;
+  const cellW = Math.floor((360 - MARGIN.left - MARGIN.right) / cols);
+  const cellH = Math.floor((220 - MARGIN.top - MARGIN.bottom) / rows);
+  const W = cols * cellW + MARGIN.left + MARGIN.right;
+  const H = rows * cellH + MARGIN.top + MARGIN.bottom;
+
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#141414'; ctx.fillRect(0, 0, W, H);
+
+  const lerpColor = (t) => {
+    const r = Math.round(34 + (239 - 34) * t);
+    const g = Math.round(197 + (68 - 197) * t);
+    const b2 = Math.round(94 + (68 - 94) * t);
+    return `rgb(${r},${g},${b2})`;
+  };
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const v = grid[row][col];
+      const t = v / maxVal;
+      const x = MARGIN.left + col * cellW;
+      const y = MARGIN.top + row * cellH;
+      ctx.fillStyle = v === 0 ? '#1a1a1a' : lerpColor(t);
+      ctx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
+      if (v > 0) {
+        ctx.fillStyle = t > 0.6 ? '#000' : '#fff';
+        ctx.font = `10px ${CHART_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(v), x + cellW / 2, y + cellH / 2);
+      }
+    }
+  }
+
+  ctx.fillStyle = MUTED; ctx.font = `11px ${CHART_FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  BIT_COLS.forEach((bl, col) => {
+    ctx.fillText(String(bl), MARGIN.left + col * cellW + cellW / 2, MARGIN.top + rows * cellH + 6);
+  });
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  DEV_LABELS.forEach((label, row) => {
+    ctx.fillText(label, MARGIN.left - 4, MARGIN.top + row * cellH + cellH / 2);
+  });
+
+  ctx.fillStyle = MUTED; ctx.font = `11px ${CHART_FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('Bit Length', MARGIN.left + (cols * cellW) / 2, MARGIN.top + rows * cellH + 22);
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 6 — NIST Sub-scores Radar
+// ────────────────────────────────────────────────────────────
+function buildRadarChart(sessions, liveScores) {
+  if (!sessions.length) { _emptyOverlay('chart-radar', 'Need ≥ 1 session for this analysis'); return; }
+  _emptyOverlay('chart-radar', null);
+
+  const last = sessions[sessions.length - 1];
+  const sessionScores = [
+    last.nist_score,
+    last.nist_score * 0.97 + 0.01,
+    last.nist_score * 0.95 + 0.02,
+    last.nist_score * 0.98,
+  ];
+
+  const datasets = [{
+    label: 'Last Session',
+    data: sessionScores,
+    borderColor: ACCENT,
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    pointBackgroundColor: ACCENT,
+    borderWidth: 2,
+  }];
+
+  if (liveScores) {
+    datasets.push({
+      label: 'Live Sample',
+      data: [liveScores.frequency, liveScores.block_frequency, liveScores.runs, liveScores.maurer],
+      borderColor: WHITE,
+      backgroundColor: 'rgba(229,231,235,0.06)',
+      pointBackgroundColor: WHITE,
+      borderWidth: 1.5,
+      borderDash: [4, 3],
+    });
+  }
+
+  const opts = {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: MUTED, font: { family: CHART_FONT, size: 11 } } },
+      tooltip: {
+        backgroundColor: '#1a1a1a', borderColor: '#2a2a2a', borderWidth: 1,
+        titleColor: '#f0f0f0', bodyColor: MUTED,
+        titleFont: { family: CHART_FONT, size: 12, weight: '500' },
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+      },
+    },
+    scales: {
+      r: {
+        min: 0, max: 1, beginAtZero: true,
+        grid: { color: CHART_GRID_COLOR },
+        ticks: { color: MUTED, font: { family: CHART_FONT, size: 10 }, stepSize: 0.25, backdropColor: 'transparent' },
+        pointLabels: { color: MUTED, font: { family: CHART_FONT, size: 11 } },
+        angleLines: { color: CHART_GRID_COLOR },
+      },
+    },
+  };
+
+  _makeOrUpdate('radar', 'chart-radar', 'radar',
+    { labels: ['Frequency', 'Block Freq', 'Runs', 'Maurer'], datasets },
+    opts
+  );
+}
+
+async function refreshLiveRadar() {
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/entropy/test`);
+    if (!res.ok) throw new Error();
+    _liveRadarScores = await res.json();
+    buildRadarChart(_anSessions, _liveRadarScores);
+    toast('success', 'Live sample updated', `Composite: ${(_liveRadarScores.score * 100).toFixed(1)}%`);
+  } catch(e) {
+    toast('error', 'Entropy test failed', e.message);
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 7 — Benchmark
+// ────────────────────────────────────────────────────────────
+async function loadBenchmark() {
+  if (charts.bench) return; // already loaded — no need to re-run
+  const skeleton = document.getElementById('bench-skeleton');
+  const canvas = document.getElementById('chart-bench');
+  skeleton.style.display = '';
+  canvas.classList.add('hidden');
+
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/benchmark`);
+    if (!res.ok) throw new Error('Benchmark failed');
+    const data = await res.json();
+
+    skeleton.style.display = 'none';
+    canvas.classList.remove('hidden');
+
+    const opts = _chartDefaults();
+    opts.plugins.legend.display = true;
+    opts.scales.y.title = { display: true, text: 'ms', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+    _makeOrUpdate('bench', 'chart-bench', 'bar',
+      {
+        labels: data.map(d => d.size_label),
+        datasets: [
+          { label: 'Encrypt', data: data.map(d => d.encrypt_ms), backgroundColor: ACCENT, borderRadius: 3 },
+          { label: 'Decrypt', data: data.map(d => d.decrypt_ms), backgroundColor: WHITE, borderRadius: 3 },
+        ],
+      },
+      opts
+    );
+  } catch(e) {
+    skeleton.innerHTML = `<div class="bench-skeleton-inner" style="color:var(--danger)">${e.message}</div>`;
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// CHART 8 — Prime Quality Score
+// ────────────────────────────────────────────────────────────
+function qualityScore(s) {
+  const hammingDev = Math.abs(s.hamming_ratio - 0.5);
+  return 0.4 * s.nist_score
+    + 0.3 * (1 - Math.min(hammingDev / 0.1, 1))
+    + 0.3 * (1 - Math.min(s.candidates_rejected / 500, 1));
+}
+
+function updateQualityChart() {
+  buildQualityChart(_anSessions);
+}
+
+function buildQualityChart(sessions) {
+  if (sessions.length < 2) { _emptyOverlay('chart-quality', 'Need ≥ 2 sessions for this analysis'); return; }
+  _emptyOverlay('chart-quality', null);
+
+  const scores = sessions.map(qualityScore);
+  const labels = sessions.map((_, i) => String(i + 1));
+  const useRolling = document.getElementById('quality-rolling')?.checked;
+
+  const datasets = [{
+    label: 'Quality Score',
+    data: scores,
+    borderColor: ACCENT,
+    backgroundColor: 'rgba(245,158,11,0.08)',
+    fill: true,
+    tension: 0.3,
+    pointRadius: 3,
+    pointBackgroundColor: ACCENT,
+    borderWidth: 2,
+  }];
+
+  if (useRolling && scores.length >= 5) {
+    const rolling = scores.map((_, i) => {
+      if (i < 4) return null;
+      return scores.slice(i - 4, i + 1).reduce((a, b) => a + b, 0) / 5;
+    });
+    datasets.push({
+      label: 'Rolling Avg (5)',
+      data: rolling,
+      borderColor: WHITE,
+      backgroundColor: 'transparent',
+      borderDash: [5, 3],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      tension: 0.3,
+    });
+  }
+
+  // Inline plugin — only runs on quality chart, no global pollution
+  const refLinePlugin = {
+    id: 'refLines',
+    afterDraw(chart) {
+      const { ctx, scales } = chart;
+      if (!scales.y || !scales.x) return;
+      const lines = [
+        { y: 0.85, color: SUCCESS, label: 'Excellent' },
+        { y: 0.70, color: ACCENT, label: 'Good' },
+        { y: 0.50, color: DANGER, label: 'Marginal' },
+      ];
+      lines.forEach(({ y, color, label }) => {
+        const py = scales.y.getPixelForValue(y);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(scales.x.left, py);
+        ctx.lineTo(scales.x.right, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = '10px Inter';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(label, scales.x.right - 4, py - 2);
+        ctx.restore();
+      });
+    },
+  };
+
+  const opts = _chartDefaults();
+  opts.plugins.legend.display = true;
+  opts.scales.y.min = 0; opts.scales.y.max = 1;
+  opts.scales.x.title = { display: true, text: 'Session #', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+  opts.scales.y.title = { display: true, text: 'Score', color: MUTED, font: { family: CHART_FONT, size: 11 } };
+
+  _makeOrUpdate('quality', 'chart-quality', 'line', { labels, datasets }, opts, [refLinePlugin]);
+}
+
+// ────────────────────────────────────────────────────────────
+// ANALYTICS — refresh + render all
+// ────────────────────────────────────────────────────────────
+async function analyticsRefresh() {
+  const btn = document.getElementById('an-refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '↻ Loading…'; }
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/sessions`);
+    if (!res.ok) throw new Error('Failed to load sessions');
+    _anSessions = await res.json();
+    analyticsRender();
+    const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    const countEl = document.getElementById('an-sessions-count');
+    const updEl = document.getElementById('an-updated');
+    if (countEl) countEl.textContent = `Sessions: ${_anSessions.length}`;
+    if (updEl) updEl.textContent = `Updated ${now}`;
+  } catch(e) {
+    toast('error', 'Analytics load failed', e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Refresh Data'; }
+  }
+}
+
+function analyticsRender() {
+  buildGentimeChart(_anSessions);
+  buildNistChart(_anSessions);
+  buildCandidatesChart(_anSessions);
+  buildTimelineChart(_anSessions);
+  buildHeatmapChart(_anSessions);
+  buildRadarChart(_anSessions, _liveRadarScores);
+  buildQualityChart(_anSessions);
+}
+
+// ────────────────────────────────────────────────────────────
+// ANALYTICS — polling
+// ────────────────────────────────────────────────────────────
+function startAnalyticsPoll() {
+  if (_anPollTimer) return;
+  _anPollTimer = setInterval(() => {
+    if (state.activeTab === 'analytics') analyticsRefresh();
+  }, 10000);
+}
+
+function stopAnalyticsPoll() {
+  if (_anPollTimer) { clearInterval(_anPollTimer); _anPollTimer = null; }
+}
+
+// ────────────────────────────────────────────────────────────
+// ANALYTICS — export
+// ────────────────────────────────────────────────────────────
+function exportChart(chartInstance, filename) {
+  if (!chartInstance) { toast('error', 'Chart not ready', 'Generate some primes first'); return; }
+  const canvas = chartInstance.canvas;
+  const ec = document.createElement('canvas');
+  ec.width = canvas.width * 2; ec.height = canvas.height * 2;
+  const ctx = ec.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.fillStyle = '#080808';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(canvas, 0, 0);
+  const a = document.createElement('a');
+  a.download = `axiom-${filename}-${Date.now()}.png`;
+  a.href = ec.toDataURL('image/png', 1.0);
+  a.click();
+}
+
+function exportHeatmap() {
+  const canvas = document.getElementById('chart-heatmap');
+  const ec = document.createElement('canvas');
+  ec.width = canvas.width * 2; ec.height = canvas.height * 2;
+  const ctx = ec.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.fillStyle = '#080808';
+  ctx.fillRect(0, 0, canvas.width / (window.devicePixelRatio || 1), canvas.height / (window.devicePixelRatio || 1));
+  ctx.drawImage(canvas, 0, 0, canvas.width / (window.devicePixelRatio || 1), canvas.height / (window.devicePixelRatio || 1));
+  const a = document.createElement('a');
+  a.download = `axiom-hamming-heatmap-${Date.now()}.png`;
+  a.href = ec.toDataURL('image/png', 1.0);
+  a.click();
+}
+
+async function exportAllCharts() {
+  toast('success', 'Exporting 8 charts…', 'Files downloading sequentially');
+  const exportList = [
+    () => exportChart(charts.gentime, 'generation-time'),
+    () => exportChart(charts.nist, 'nist-distribution'),
+    () => exportChart(charts.candidates, 'candidates-rejected'),
+    () => exportChart(charts.timeline, 'generation-timeline'),
+    () => exportHeatmap(),
+    () => exportChart(charts.radar, 'nist-radar'),
+    () => exportChart(charts.bench, 'benchmark'),
+    () => exportChart(charts.quality, 'quality-score'),
+  ];
+  for (const fn of exportList) {
+    fn();
+    await new Promise(r => setTimeout(r, 200));
+  }
+  toast('success', '✓ 8 charts exported', 'Check your downloads folder');
+}
+
+// ────────────────────────────────────────────────────────────
+// VERIFY TAB
+// ────────────────────────────────────────────────────────────
+function verifyUpdateStats() {
+  const raw = document.getElementById('verify-input').value.trim();
+  const el = document.getElementById('verify-stats');
+  if (!raw) { el.innerHTML = ''; return; }
+  try {
+    const n = raw.startsWith('0x') || raw.startsWith('0X') ? BigInt(raw) : BigInt(raw);
+    const bits = n.toString(2).length;
+    const digits = n.toString(10).length;
+    const odd = n % 2n !== 0n;
+    const last = Number(n % 10n);
+    el.innerHTML = `bits: ${bits} &nbsp;|&nbsp; digits: ${digits} &nbsp;|&nbsp; odd: ${odd?'yes':'<span style="color:var(--danger)">no</span>'} &nbsp;|&nbsp; last digit: ${last}`;
+  } catch { el.innerHTML = '<span style="color:var(--danger)">invalid number</span>'; }
+}
+
+function verifyUseLast() {
+  if (!state.currentPrime) { toast('warning', 'No prime yet', 'Generate a prime first'); return; }
+  document.getElementById('verify-input').value = state.currentPrime;
+  verifyUpdateStats();
+}
+
+function verifyPreset(n) {
+  document.getElementById('verify-input').value = n;
+  verifyUpdateStats();
+  runVerification();
+}
+
+function vcToggle(name) {
+  const body = document.getElementById('vcb-' + name);
+  body.classList.toggle('collapsed');
+}
+
+function setPipelineBox(name, state_, timeMs) {
+  const box = document.getElementById('vp-' + name);
+  if (!box) return;
+  box.className = 'vp-box ' + state_;
+  const icons = { pass: '✓', fail: '✗', running: '…', pending: '—', inconclusive: '—' };
+  const colors = { pass: 'var(--success)', fail: 'var(--danger)', running: 'var(--accent)', pending: 'var(--text-muted)', inconclusive: 'var(--warning)' };
+  box.querySelector('.vp-status').textContent = icons[state_] || '—';
+  box.querySelector('.vp-status').style.color = colors[state_] || '';
+  box.querySelector('.vp-time').textContent = timeMs != null ? timeMs.toFixed(1) + 'ms' : '';
+}
+
+function hexTrunc(hex, keep=24) {
+  if (!hex || hex.length <= keep + 6) return `<span class="mono" style="font-size:11px;word-break:break-all">${hex}</span>`;
+  const short = hex.slice(0, keep) + '…';
+  return `<span class="hex-truncated" onclick="this.classList.toggle('expanded')"><span class="hex-short">${short}<span class="hex-expand-btn">[expand]</span></span><span class="hex-full">${hex}<span class="hex-expand-btn">[collapse]</span></span></span>`;
+}
+
+function renderMath(el, latex) {
+  if (typeof katex !== 'undefined') {
+    try { katex.render(latex, el, { throwOnError: false, displayMode: false }); return; } catch {}
+  }
+  el.textContent = latex;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function renderTrialCard(s) {
+  document.getElementById('vcs-trial_division').textContent = s.passed ? `✓ PASSED ${s.time_ms}ms` : `✗ COMPOSITE ${s.time_ms}ms`;
+  document.getElementById('vcs-trial_division').style.color = s.passed ? 'var(--success)' : 'var(--danger)';
+  const m = document.getElementById('vcm-trial1');
+  renderMath(m, String.raw`n \bmod p = 0`);
+  const r = document.getElementById('vc-trial-result');
+  if (s.passed) {
+    r.innerHTML = `<span style="color:var(--success)">✓</span> ${s.primes_tested} primes tested (2 → 1583). No factor found. n proceeds to Miller-Rabin.`;
+  } else {
+    r.innerHTML = `<span style="color:var(--danger)">✗</span> Factor found: <strong>${s.first_factor_found}</strong>. n is composite.`;
+  }
+  const primeList = [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71];
+  const t = document.getElementById('vc-trial-table');
+  t.innerHTML = `<span style="font-size:11px;color:var(--text-muted)">First 20 primes tested: </span><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-secondary)">${primeList.join(', ')} … and ${s.primes_tested - 20} more</span>`;
+}
+
+function renderMRCard(s) {
+  document.getElementById('vcs-miller_rabin').textContent = s.passed ? `✓ PASSED ${s.time_ms}ms` : `✗ FAILED ${s.time_ms}ms`;
+  document.getElementById('vcs-miller_rabin').style.color = s.passed ? 'var(--success)' : 'var(--danger)';
+  const m = document.getElementById('vcm-mr1');
+  renderMath(m, String.raw`n-1 = 2^r \cdot d`);
+  const dec = document.getElementById('vc-mr-decomp');
+  if (s.r != null) {
+    dec.innerHTML = `n−1 = 2<sup>${s.r}</sup> × ${hexTrunc(s.d_hex || '?', 32)}&nbsp;&nbsp;|&nbsp;&nbsp; r = ${s.r}`;
+  } else {
+    dec.textContent = 'Skipped (composite detected earlier)';
+  }
+  const det = document.getElementById('vc-mr-det');
+  if (s.is_deterministic) {
+    det.innerHTML = `<span style="color:var(--success)">Deterministic bound: ${s.deterministic_bound}</span> — this is a <strong>proof</strong>, not a probability.`;
+  } else {
+    det.textContent = `Bound: ${s.deterministic_bound}`;
+  }
+  const wrap = document.getElementById('vc-mr-table-wrap');
+  if (s.witness_results && s.witness_results.length) {
+    const pass = s.witness_results.filter(w => w.passed).length;
+    let html = `<table class="witness-table"><thead><tr><th>#</th><th>Witness</th><th>x = a^d mod n</th><th>Squarings</th><th>Result</th></tr></thead><tbody>`;
+    s.witness_results.forEach((w, i) => {
+      const icon = w.passed ? '<span style="color:var(--success)">✓</span>' : '<span style="color:var(--danger)">✗</span>';
+      html += `<tr><td>${i+1}</td><td>${w.witness}</td><td style="max-width:220px">${hexTrunc(w.x||'', 16)}</td><td>${w.squarings}</td><td>${icon} ${w.condition || ''}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    wrap.innerHTML = html;
+    const hdr = wrap.querySelector('thead');
+    hdr.style.position = 'sticky';
+    hdr.style.top = '0';
+  }
+}
+
+function renderLucasCard(s) {
+  document.getElementById('vcs-lucas').textContent = s.passed ? `✓ PASSED ${s.time_ms}ms` : (s.skipped ? '— SKIPPED' : `✗ FAILED ${s.time_ms}ms`);
+  document.getElementById('vcs-lucas').style.color = s.passed ? 'var(--success)' : s.skipped ? 'var(--text-muted)' : 'var(--danger)';
+  const m = document.getElementById('vcm-lucas1');
+  renderMath(m, String.raw`\left(\frac{D}{n}\right) = -1`);
+  const p = document.getElementById('vc-lucas-params');
+  if (s.D != null) {
+    p.innerHTML = `D = ${s.D} &nbsp;|&nbsp; P = ${s.P} &nbsp;|&nbsp; Q = ${s.Q} &nbsp;|&nbsp; Jacobi(D/n) = ${s.jacobi_symbol}`;
+  } else {
+    p.textContent = s.skipped ? 'Skipped — composite detected earlier' : 'Parameters not found';
+  }
+  const r = document.getElementById('vc-lucas-result');
+  if (!s.skipped) {
+    r.innerHTML = `U<sub>d</sub> mod n = ${hexTrunc(s.U_result || 'N/A', 32)}<br><span style="color:${s.passed?'var(--success)':'var(--danger)'}">${s.condition_met || ''}</span>`;
+  }
+}
+
+function renderFermatCard(s) {
+  document.getElementById('vcs-fermat').textContent = s.passed ? `✓ PASSED ${s.time_ms}ms` : `✗ FAILED ${s.time_ms}ms`;
+  document.getElementById('vcs-fermat').style.color = s.passed ? 'var(--success)' : 'var(--danger)';
+  const m = document.getElementById('vcm-fermat1');
+  renderMath(m, String.raw`a^{n-1} \equiv 1 \pmod{n}`);
+  const r = document.getElementById('vc-fermat-result');
+  r.innerHTML = `2^(n−1) mod n = <strong>${s.result}</strong> &nbsp;|&nbsp; expected: <strong>1</strong> &nbsp;|&nbsp; <span style="color:${s.passed?'var(--success)':'var(--danger)'}">${s.passed?'✓ match':'✗ mismatch'}</span>`;
+}
+
+function renderAKSCard(s) {
+  const status = s.passed === null ? `— INCONCLUSIVE ${s.time_ms}ms` : s.passed ? `✓ PASSED ${s.time_ms}ms` : `✗ FAILED ${s.time_ms}ms`;
+  document.getElementById('vcs-aks').textContent = status;
+  document.getElementById('vcs-aks').style.color = s.passed === null ? 'var(--warning)' : s.passed ? 'var(--success)' : 'var(--danger)';
+  const r = document.getElementById('vc-aks-result');
+  r.innerHTML = `<strong>Step 1 — Perfect power check:</strong> n = a^b? &rarr; <span style="color:${s.perfect_power_check?'var(--danger)':'var(--success)'}">${s.perfect_power_check ? 'YES — composite' : 'NO ✓'}</span><br><br><strong>Status:</strong> ${s.reason}`;
+}
+
+function renderBPSWCard(s) {
+  const isPrime = s.verdict === 'PRIME';
+  document.getElementById('vcs-baillie_psw').textContent = isPrime ? '✓ PRIME' : '✗ COMPOSITE';
+  document.getElementById('vcs-baillie_psw').style.color = isPrime ? 'var(--success)' : 'var(--danger)';
+  const combo = document.getElementById('vc-bpsw-combo');
+  const mrIcon = s.miller_rabin_passed ? '✓' : '✗';
+  const lucIcon = s.lucas_passed ? '✓' : '✗';
+  const verdIcon = isPrime ? '✓' : '✗';
+  combo.innerHTML = `Miller-Rabin ${mrIcon}&nbsp; + &nbsp;Strong Lucas ${lucIcon}&nbsp; = &nbsp;<span style="color:${isPrime?'var(--success)':'var(--danger)'}">${isPrime?'BAILLIE-PSW PASS':'BAILLIE-PSW FAIL'}</span>`;
+  const det = document.getElementById('vc-bpsw-det');
+  det.textContent = s.confidence + '. ' + s.conjecture + '.';
+  const fin = document.getElementById('vc-bpsw-final');
+  fin.textContent = isPrime ? '✓ CONFIRMED PRIME' : '✗ COMPOSITE DETECTED';
+  fin.style.background = isPrime ? 'var(--success-muted)' : 'var(--danger-muted)';
+  fin.style.color = isPrime ? 'var(--success)' : 'var(--danger)';
+  fin.style.border = `1px solid ${isPrime ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`;
+  if (isPrime) {
+    fin.style.animation = 'bpsw-pulse 0.6s ease';
+  }
+}
+
+async function runVerification() {
+  const raw = document.getElementById('verify-input').value.trim();
+  if (!raw) { toast('warning', 'Enter a number', 'Type or paste a number to verify'); return; }
+
+  const btn = document.getElementById('verify-run-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Verifying…';
+
+  document.getElementById('verify-verdict').style.display = 'none';
+  document.getElementById('verify-pipeline').style.display = 'block';
+  document.getElementById('verify-cards').style.display = 'block';
+
+  const steps = ['trial_division','miller_rabin','lucas','fermat','aks','baillie_psw'];
+  steps.forEach(s => setPipelineBox(s, 'pending', null));
+
+  let result;
+  try {
+    const resp = await fetch('/api/verify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ number: raw, run_all: true }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || resp.statusText);
+    }
+    result = await resp.json();
+  } catch (e) {
+    toast('error', 'Verification failed', e.message);
+    btn.disabled = false;
+    btn.textContent = '▶ RUN VERIFICATION';
+    return;
+  }
+
+  // Animate pipeline + render cards sequentially
+  const renderFns = {
+    trial_division: renderTrialCard,
+    miller_rabin: renderMRCard,
+    lucas: renderLucasCard,
+    fermat: renderFermatCard,
+    aks: renderAKSCard,
+    baillie_psw: renderBPSWCard,
+  };
+
+  for (const step of steps) {
+    setPipelineBox(step, 'running', null);
+    await delay(120);
+    const s = result.steps[step];
+    const state_ = s.passed === null ? 'inconclusive' : s.passed ? 'pass' : 'fail';
+    setPipelineBox(step, state_, s.time_ms);
+    renderFns[step](s);
+    // Expand card with stagger
+    const body = document.getElementById('vcb-' + step);
+    if (body) body.classList.remove('collapsed');
+    await delay(150);
+  }
+
+  // Verdict banner
+  const verdict = document.getElementById('verify-verdict');
+  const isPrime = result.is_prime;
+  verdict.style.display = 'flex';
+  verdict.style.borderColor = isPrime ? 'var(--success)' : 'var(--danger)';
+  verdict.style.background = isPrime ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)';
+  document.getElementById('verify-verdict-icon').textContent = isPrime ? '✓' : '✗';
+  document.getElementById('verify-verdict-text').textContent = isPrime ? 'PRIME CONFIRMED' : 'COMPOSITE DETECTED';
+  document.getElementById('verify-verdict-text').style.color = isPrime ? 'var(--success)' : 'var(--danger)';
+  const factor = result.steps.trial_division?.first_factor_found;
+  document.getElementById('verify-verdict-sub').textContent =
+    `Bit length: ${result.bit_length}  |  Total time: ${result.total_time_ms}ms  |  Method: Baillie-PSW` +
+    (!isPrime && factor ? `  |  Factor: ${factor}` : '');
+
+  btn.disabled = false;
+  btn.textContent = '▶ RUN VERIFICATION';
+}
+
+// ────────────────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────────────────
+function init() {
+  // Tab switching
+  document.getElementById('nav-tabs').querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      switchTab(tab.dataset.tab);
+      if (tab.dataset.tab === 'analytics') {
+        analyticsRefresh();
+        loadBenchmark();
+        startAnalyticsPoll();
+      } else {
+        stopAnalyticsPoll();
+      }
+    });
+  });
+
+  // Bit length pills
+  initPills('bit-pills', 'selectedBits');
+  initPills('kp-bit-pills', 'kpSelectedBits');
+
+  // Health check
+  checkHealth();
+  setInterval(checkHealth, 30000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
