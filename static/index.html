@@ -333,6 +333,12 @@ input,textarea{font-family:'Inter',sans-serif}
 .recipient-divider{margin:12px 0;border-color:#333}
 #remove-last-recipient{display:none}
 #remove-last-recipient.visible{display:inline-flex}
+
+/* ── PQC Toggle ── */
+.pqc-toggle-row{display:flex;align-items:center;gap:12px;margin-top:12px}
+#pqc-toggle{padding:4px 12px;border-radius:4px;border:1px solid #444;background:#1a1a1a;color:#888;cursor:pointer;transition:all 0.2s}
+#pqc-toggle.enabled{background:#78350f;color:#fbbf24;border-color:#fbbf24}
+#pqc-label{font-size:12px;color:#888}
 </style>
 </head>
 <body>
@@ -686,6 +692,11 @@ input,textarea{font-family:'Inter',sans-serif}
               <input class="input" type="password" id="kp-passphrase-confirm" placeholder="Repeat passphrase">
               <button class="eye-btn" onclick="togglePw('kp-passphrase-confirm',this)">👁</button>
             </div>
+          </div>
+          <div class="pqc-toggle-row">
+            <label class="label">Post-Quantum (Kyber-768)</label>
+            <button type="button" id="pqc-toggle" onclick="togglePQC()">Disabled</button>
+            <span id="pqc-label"></span>
           </div>
           <button class="btn btn-primary btn-full" id="kp-btn" onclick="generateKeypair()">
             <span id="kp-btn-text">⚡ Generate Keypair</span>
@@ -2840,6 +2851,27 @@ function removeLastRecipient() {
   const rows = container.querySelectorAll('.recipient-row');
   if (rows.length > 1) { rows[rows.length-1].remove(); _recipientCount--; }
   if (_recipientCount <= 1) document.getElementById('remove-last-recipient').classList.remove('visible');
+}
+
+// ────────────────────────────────────────────────────────────
+// PQC TOGGLE
+// ────────────────────────────────────────────────────────────
+let _pqcEnabled = false;
+function togglePQC() {
+  _pqcEnabled = !_pqcEnabled;
+  const btn = document.getElementById('pqc-toggle');
+  const lbl = document.getElementById('pqc-label');
+  if (_pqcEnabled) {
+    btn.classList.add('enabled');
+    btn.textContent = 'Enabled';
+    lbl.textContent = 'Kyber-768 + X25519 hybrid';
+    lbl.style.color = '#fbbf24';
+  } else {
+    btn.classList.remove('enabled');
+    btn.textContent = 'Disabled';
+    lbl.textContent = '';
+    lbl.style.color = '#888';
+  }
 }
 </script>
 </body>
