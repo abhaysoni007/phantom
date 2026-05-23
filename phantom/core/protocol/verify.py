@@ -24,6 +24,9 @@ def verify_biography(bio: PrimeBiography, strict: bool = True) -> float:
         raise BiographyRejected("Fermat test did not pass")
 
     score = bio.entropy_nist_score
+    # strict=True (key generation): threshold 0.85
+    # strict=False (decryption): threshold 0.50
+    # Two-tier: generation enforces quality, decryption prevents legacy lockout
     threshold = BIOGRAPHY_SCORE_THRESHOLD if strict else BIOGRAPHY_SCORE_SOFT
     if score < threshold:
         raise BiographyRejected(f"NIST entropy score {score:.4f} below threshold {threshold}")

@@ -4,7 +4,7 @@
 
 > The first encryption system where backdoored prime generation is cryptographically detectable by construction.
 
-![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![Tests](https://img.shields.io/badge/tests-197%20passing-brightgreen) ![Coverage](https://img.shields.io/badge/coverage-92%25-green) ![License](https://img.shields.io/badge/license-MIT-green)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![Tests](https://img.shields.io/badge/tests-207%20passing-brightgreen) ![Coverage](https://img.shields.io/badge/coverage-92%25-green) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## What Makes This Different
 

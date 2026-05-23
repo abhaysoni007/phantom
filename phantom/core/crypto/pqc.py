@@ -6,6 +6,8 @@ Breaking requires breaking BOTH X25519 AND Kyber-768 simultaneously.
 Graceful fallback: if liboqs not installed, PQC_AVAILABLE = False.
 Classical-only encryption still works — never hard crash.
 """
+# STATUS: Prototype module. Envelope integration deferred to v0.2.
+# flags field in envelope.py is hardcoded 0x0000 in v0.1.
 import hashlib
 import warnings
 

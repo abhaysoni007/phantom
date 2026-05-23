@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.1.0] — 2026-05-23
 
 ### Added
+
 - Prime biography commitment: SHA-3-256 over canonical biography fields bound as HKDF salt
 - AES-256-GCM file encryption with X25519 ephemeral ECDH and Ed25519 signatures
 - Stream chunk authentication: chunk index + total count encoded in AAD — detects reordering, truncation, and duplication
@@ -21,12 +22,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - GitHub Actions: test matrix (Python 3.11 + 3.12), security tests, lint, benchmark workflow
 
 ### Security
+
 - Addresses NSA Dual_EC_DRBG backdoor pattern: biased RNG produces measurably anomalous Hamming weights and NIST scores, triggering biography rejection
 - Ed25519 signature verification added to multi-recipient decrypt (prevents header substitution)
 - HKDF-SHA256 used for session key derivation (replaces raw SHA-256)
 
 ## [Unreleased] — Roadmap for v0.2.0
 
+- [ ] Wire Kyber-768 into envelope format (flags bit 0)
 - Key revocation mechanism
 - Compression before encryption (LZ4/zstd)
 - Full AKS primality for large n
