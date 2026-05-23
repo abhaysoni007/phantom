@@ -88,7 +88,7 @@ def test_large_file_encrypt_decrypt_10mb():
     recipient = generate_keypair(128)
     plaintext = os.urandom(10 * 1024 * 1024)
     phantom_bytes = encrypt_file(plaintext, recipient, sender)
-    recovered = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
+    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
     assert recovered == plaintext
     assert len(phantom_bytes) > len(plaintext)
 
