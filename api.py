@@ -377,6 +377,8 @@ async def encrypt_multi_endpoint(
 
     if not recipients:
         raise HTTPException(400, "At least one recipient required")
+    if len(recipients) > 100:
+        raise HTTPException(400, "Maximum 100 recipients per envelope")
 
     try:
         loop = asyncio.get_event_loop()

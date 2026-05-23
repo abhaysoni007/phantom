@@ -49,3 +49,29 @@ def test_tampered_payload_rejected():
     env[-100] ^= 0xFF
     with pytest.raises(Exception):
         decrypt_multi(bytes(env), kp.x25519_private, kp.biography)
+
+
+def test_tampered_header_rejected():
+    kp1, kp2 = generate_keypair(64), generate_keypair(64)
+    pt = b"secret data"
+    env = bytearray(encrypt_multi(pt, _recipients([kp1, kp2]), kp1.ed25519_private))
+    # Flip a byte in the middle of the envelope (in a header)
+    env[50] ^= 0xFF
+    with pytest.raises(Exception):
+        decrypt_multi(bytes(env), kp1.x25519_private, kp1.biography)
+
+
+def test_bio_commitment_aad_enforced():
+    kp = generate_keypair(64)
+    pt = b"aad test"
+    env = encrypt_multi(pt, _recipients([kp]), kp.ed25519_private)
+    # Use wrong biography (different commitment)
+    kp2 = generate_keypair(64)
+    with pytest.raises(NotARecipientError):
+        decrypt_multi(env, kp.x25519_private, kp2.biography)
+
+
+def test_empty_recipients_rejected():
+    kp = generate_keypair(64)
+    with pytest.raises((ValueError, Exception)):
+        encrypt_multi(b"test", [], kp.ed25519_private)
