@@ -1,6 +1,6 @@
 import os
 import pytest
-from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes, encrypt_stream, decrypt_stream, AuthenticationError
+from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes, encrypt_stream, decrypt_stream, AuthenticationError, CHUNK_SIZE
 from phantom.core.crypto.keys import generate_keypair, PhantomKeyPair
 from phantom.core.crypto.kdf import derive_key
 from phantom.core.crypto.signatures import sign, verify
@@ -77,6 +77,28 @@ def test_verify_tampered_msg():
     kp = generate_keypair(128)
     sig = sign(kp.ed25519_private, b"msg")
     assert not verify(kp.ed25519_private.public_key(), b"tampered", sig)
+
+def test_chunk_reorder_detected():
+    key = os.urandom(32)
+    data = os.urandom(CHUNK_SIZE * 3)
+    chunks = encrypt_stream(key, data)
+    chunks[0], chunks[1] = chunks[1], chunks[0]
+    with pytest.raises(Exception):
+        decrypt_stream(key, chunks)
+
+def test_chunk_truncation_detected():
+    key = os.urandom(32)
+    data = os.urandom(CHUNK_SIZE * 3)
+    chunks = encrypt_stream(key, data)
+    with pytest.raises(Exception):
+        decrypt_stream(key, chunks[:2])
+
+def test_chunk_duplication_detected():
+    key = os.urandom(32)
+    data = os.urandom(CHUNK_SIZE * 2)
+    chunks = encrypt_stream(key, data)
+    with pytest.raises(Exception):
+        decrypt_stream(key, [chunks[0], chunks[0], chunks[1]])
 
 # Biography-linked KDF
 def test_biography_tamper_changes_derived_key():
