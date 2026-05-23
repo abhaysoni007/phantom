@@ -83,21 +83,21 @@ def test_chunk_reorder_detected():
     data = os.urandom(CHUNK_SIZE * 3)
     chunks = encrypt_stream(key, data)
     chunks[0], chunks[1] = chunks[1], chunks[0]
-    with pytest.raises(Exception):
+    with pytest.raises(AuthenticationError):
         decrypt_stream(key, chunks)
 
 def test_chunk_truncation_detected():
     key = os.urandom(32)
     data = os.urandom(CHUNK_SIZE * 3)
     chunks = encrypt_stream(key, data)
-    with pytest.raises(Exception):
+    with pytest.raises(AuthenticationError):
         decrypt_stream(key, chunks[:2])
 
 def test_chunk_duplication_detected():
     key = os.urandom(32)
     data = os.urandom(CHUNK_SIZE * 2)
     chunks = encrypt_stream(key, data)
-    with pytest.raises(Exception):
+    with pytest.raises(AuthenticationError):
         decrypt_stream(key, [chunks[0], chunks[0], chunks[1]])
 
 # Biography-linked KDF
