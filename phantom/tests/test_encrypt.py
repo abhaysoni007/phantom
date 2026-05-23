@@ -123,6 +123,13 @@ def test_serialize_short_passphrase_raises():
     with pytest.raises(ValueError, match="at least 8"):
         kp.serialize(passphrase="short")
 
+def test_serialize_exactly_8_chars_succeeds():
+    from phantom.core.crypto.keys import generate_keypair
+    kp = generate_keypair(64)
+    # Exactly 8 chars is the minimum — must succeed
+    data = kp.serialize(passphrase="12345678")
+    assert data[:4] == b"\x50\x4B\x45\x4E"  # PKEN magic
+
 def test_serialize_valid_passphrase_succeeds():
     from phantom.core.crypto.keys import generate_keypair, PhantomKeyPair
     kp = generate_keypair(64)

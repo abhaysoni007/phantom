@@ -90,7 +90,7 @@ class GenerateResponse(BaseModel):
 
 class KeypairRequest(BaseModel):
     bit_length: int = Field(default=128, ge=64, le=1024)
-    passphrase: str | None = None
+    passphrase: str = Field(default="")
 
 
 class KeypairResponse(BaseModel):

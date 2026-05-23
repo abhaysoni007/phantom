@@ -2783,22 +2783,23 @@ function init() {
   initPills('bit-pills', 'selectedBits');
   initPills('kp-bit-pills', 'kpSelectedBits');
 
+  // Passphrase strength bar
+  document.getElementById('kp-passphrase').addEventListener('input', function() {
+    const len = this.value.length;
+    const bar = document.getElementById('kp-passphrase-strength');
+    if (!bar) return;
+    if (len === 0) { bar.style.background = 'transparent'; bar.style.width = '0'; return; }
+    if (len < 8)   { bar.style.background = '#ef4444'; bar.style.width = '33%'; }
+    else if (len <= 12) { bar.style.background = '#f59e0b'; bar.style.width = '66%'; }
+    else           { bar.style.background = '#10b981'; bar.style.width = '100%'; }
+  });
+
   // Health check
   checkHealth();
   setInterval(checkHealth, 30000);
 }
 
 document.addEventListener('DOMContentLoaded', init);
-
-document.getElementById('kp-passphrase').addEventListener('input', function() {
-  const len = this.value.length;
-  const bar = document.getElementById('kp-passphrase-strength');
-  if (!bar) return;
-  if (len === 0) { bar.style.background = 'transparent'; bar.style.width = '0'; return; }
-  if (len < 8)   { bar.style.background = '#ef4444'; bar.style.width = '33%'; }
-  else if (len <= 12) { bar.style.background = '#f59e0b'; bar.style.width = '66%'; }
-  else           { bar.style.background = '#10b981'; bar.style.width = '100%'; }
-});
 </script>
 </body>
 </html>
