@@ -1,179 +1,96 @@
-# PHANTOM — Security Proof
+# PHANTOM v3 — Security Analysis
 
-**Document ID:** PHANTOM-SEC-001  
-**Version:** 1.0  
-**Date:** 2026-05-23
+**Document ID:** PHANTOM-SEC-003
+**Version:** 3.0
+**Supersedes:** PHANTOM-SEC-001 (v1, biography/NIST-detection scheme — retired)
 
----
-
-## 1. Security Model
-
-We prove PHANTOM secure in the **IND-CCA2** model under the following hardness assumptions:
-
-- **ECDLP:** Elliptic curve discrete log on Curve25519 is computationally hard
-- **AES-GCM:** AES-256-GCM is IND-CCA2 secure under the AES assumption
-- **SHA-3 collision resistance:** SHA-3-256 is collision and preimage resistant
-- **HKDF pseudorandomness:** HKDF-SHA256 is a secure PRF when keyed with a high-entropy secret
-
-An adversary A is probabilistic polynomial-time (PPT). Security parameter λ = 256 bits throughout.
+> This is a proof **sketch** for a research prototype, not an audited proof. It states the generation-binding definition, the properties that reduce to standard assumptions, and — critically — an impossibility result bounding what any such scheme can achieve.
 
 ---
 
-## 2. Hybrid Argument
+## 0. What Changed From v1
 
-**Theorem:** If a PPT adversary A breaks PHANTOM confidentiality with advantage ε, then at least one of the following holds with non-negligible probability:
-
-1. A solves ECDLP on Curve25519 with advantage ε₁
-2. A breaks AES-256-GCM IND-CCA2 security with advantage ε₂  
-3. A finds a SHA-3-256 preimage with advantage ε₃
-4. A breaks HKDF-SHA256 pseudorandomness with advantage ε₄
-
-Where: ε ≤ ε₁ + ε₂ + ε₃ + ε₄
-
-**Proof sketch — game sequence:**
-
-**Game 0 (Real):** Adversary interacts with the real PHANTOM scheme. Advantage = ε.
-
-**Game 0 → Game 1 (Replace ECDH output):**  
-Replace the X25519 shared secret `DH(ephemeral_priv, recipient_pub)` with a uniformly random 32-byte value. If A distinguishes Game 0 from Game 1, A solves ECDLP on Curve25519 with advantage ε₁ (via a standard reduction: any distinguisher is an ECDLP oracle). Advantage change: |ε₀ − ε₁_game| ≤ ε₁.
-
-**Game 1 → Game 2 (Replace HKDF output):**  
-Replace `HKDF(shared_secret, salt=biography_commitment)` with a uniformly random 32-byte key. If A distinguishes, A breaks HKDF pseudorandomness (since the input is now uniformly random from Game 1). Advantage change ≤ ε₄.
-
-**Game 2 → Game 3 (Replace AES-GCM ciphertext):**  
-Replace the AES-256-GCM ciphertext with a random string of the same length. If A distinguishes, A breaks AES-256-GCM IND-CCA2. Advantage change ≤ ε₂.
-
-**Game 3 (Ideal):** Ciphertext is uniformly random. No information about plaintext is leaked. Adversary advantage = 0.
-
-Total: ε ≤ ε₁ + ε₂ + ε₃ + ε₄. Since each εᵢ is negligible by assumption, ε is negligible. □
+The v1 document argued that a "prime biography" (NIST entropy scores, Hamming weight) made backdoored RNGs detectable. That argument is **withdrawn**: the attested prime was never used in key material, and statistical detection of subverted generators is refuted by Young–Yung (1996) and Bellare–Paterson–Rogaway (2014). v3 replaces *detection* with *verifiable derivation* and makes an honest, bounded claim.
 
 ---
 
-## 3. Biography Unforgeability
+## 1. Primitive: Generation-Binding KEM
 
-**Claim:** An adversary cannot produce a `.axiom` file accepted by `verify_biography()` with a false biography without finding a SHA-3-256 collision.
+Let `B` be the edwards25519 basepoint, `L` its prime order, `H` a hash to `Z_L`, and `Beacon` a public randomness beacon whose round values are unforgeable (BLS12-381 signatures under a pinned key) and unpredictable before publication.
 
-**Definition:** The biography commitment is:
-```
-C = SHA3-256(canonical_serialize(biography))
-```
-where `canonical_serialize` produces a deterministic byte encoding of all biography fields (bit length, Hamming weight, NIST score, primality witnesses, is_safe_prime flag).
+**Derivation** (per domain tag `t`, at derive round `r_d`, with `b = Beacon(r_d)`):
 
-**Proof:**
-
-Suppose adversary A produces (biography', C) such that:
-- `verify_biography(biography')` accepts
-- `biography' ≠ biography`  
-- `C = SHA3-256(canonical_serialize(biography))`
-
-For `verify_biography` to accept: it recomputes `C' = SHA3-256(canonical_serialize(biography'))` and checks `C' == C`.
-
-Since `biography' ≠ biography`, we have `canonical_serialize(biography') ≠ canonical_serialize(biography)` (by injectivity of canonical serialization). Therefore:
-
-```
-SHA3-256(canonical_serialize(biography')) = SHA3-256(canonical_serialize(biography))
+```text
+e ← Z_L ;  E = e·B ;  h = H("PHANTOM/v3/tweak" ‖ t ‖ b ‖ E) mod L
+x = 8·(e + h) mod L ;  pk = 8·(E + h·B)
 ```
 
-with `canonical_serialize(biography') ≠ canonical_serialize(biography)`, which is a SHA-3-256 collision.
+**VerifyGen(E, b, t, pk)** recomputes `8·(E + h·B)` and accepts iff it equals `pk` and `E` is not small-order.
 
-Under the collision resistance of SHA-3-256, the probability of A finding such a collision is negligible in λ. □
+A **transcript** commits `(suite, chain, r_c, r_d, commit, E_enc, E_sig, pk_enc, pk_sig)` where `commit = SHA3-256(suite ‖ E_enc ‖ E_sig ‖ Beacon(r_c))`. Its SHA3-256 hash is the HKDF salt at every encryption.
 
 ---
 
-## 4. Forward Secrecy
+## 2. Theorem 1 — Derivation Soundness (perfect)
 
-**Claim:** Compromise of a recipient's long-term X25519 private key does not expose previously encrypted files.
+**Claim.** `Pr[ VerifyGen(E,b,t,pk)=1 ∧ pk ≠ 8·(E+h·B) ] = 0`.
 
-**Protocol:** For each file, the sender generates a fresh ephemeral X25519 keypair `(ephem_priv, ephem_pub)`. The session key is:
-```
-session_key = HKDF(DH(ephem_priv, recipient_pub), salt=biography_commitment)
-```
-`ephem_priv` is discarded after key derivation and never stored.
+**Proof.** VerifyGen computes `8·(E+h·B)` from its inputs and compares for equality; acceptance is definitionally the equality. No computational assumption is used. ∎
 
-**Proof:**
-
-Given a challenge ciphertext encrypted under `session_key_c` using `ephem_pub_c`, an adversary who later learns `recipient_priv` cannot recover `session_key_c` without computing:
-```
-DH(ephem_priv_c, recipient_pub) = DH(recipient_priv, ephem_pub_c)
-```
-The right-hand form requires `recipient_priv` and `ephem_pub_c`. While `recipient_priv` is now known and `ephem_pub_c` appears in the file header, computing the shared secret from `(recipient_priv, ephem_pub_c)` is equivalent to computing `DH(ephem_priv_c, recipient_pub)`, which requires knowing `ephem_priv_c`.
-
-Since `ephem_priv_c` was never stored, the adversary must solve ECDLP to recover it from `ephem_pub_c`. Under the ECDLP assumption, this is computationally infeasible. □
+Consequence: the public key is a deterministic function of public evidence. An adversary's only freedom is the choice of `E` (equivalently `e`) — and, via the tweak, `E` must be fixed *before* `b = Beacon(r_d)` is known to influence `pk`.
 
 ---
 
-## 5. KDF Biography Binding
+## 3. Theorem 2 — Anti-Steering (grinding bound)
 
-**Claim:** The derived session key `K = HKDF(shared_secret, salt=biography_commitment)` is computationally independent for distinct biography commitments, even given the same shared secret.
+**Setup.** A weak-key target set `S ⊆ G` is fixed before round `r_d`. An adversary wants a verifying transcript with `pk_enc ∈ S`.
 
-**Proof:**
+**Claim.** For any PPT adversary that fixes `E` before `Beacon(r_d)` is published,
 
-From HKDF security (Krawczyk 2010): if the input keying material (IKM) has sufficient entropy and the PRF family `{HMAC-SHA256_k}` is a secure PRF, then `HKDF(IKM, salt, info)` and `HKDF(IKM, salt', info)` with `salt ≠ salt'` are computationally indistinguishable from independently uniform random values.
-
-In PHANTOM, `salt = biography_commitment`. Since `C = SHA3-256(canonical(bio))`, any change to any biography field changes C, changes the salt, and produces a computationally independent session key.
-
-Consequence: a modified biography bio' ≠ bio produces session key K' ≠ K (computationally) → decryption fails → the modification is detected. □
-
----
-
-## 6. Backdoor Detectability
-
-**Claim:** A biased random number generator producing primes with anomalous statistical properties is detected by `verify_biography()` with high probability.
-
-This is a statistical argument rather than a computational hardness reduction.
-
-**Hamming weight analysis:**
-
-For a uniformly random n-bit prime p, the Hamming weight `H(p) = Σᵢ pᵢ` is approximately binomially distributed with mean `n/2` and variance `n/4`. By the Chernoff bound:
-
-```
-Pr[|H(p)/n − 1/2| > δ] ≤ 2·exp(−2δ²n)
+```text
+Pr[ VerifyGen accepts ∧ pk_enc ∈ S ] ≤ q·|S|/2^252 + Adv^unforge_BLS(𝒜)
 ```
 
-For n = 512, δ = 0.1 (10% deviation): probability < 2·exp(−10.24) ≈ 7×10⁻⁵.
+where `q = r_d − r_c` is the (transcript-visible, policy-capped `Q_MAX`) window.
 
-`verify_biography` flags any prime with Hamming ratio outside [0.4, 0.6] (10% band). A backdoored generator producing primes with H(p)/n < 0.4 would be flagged with probability ≥ 1 − 7×10⁻⁵ per generated prime, giving detection probability ≥ 1 − (7×10⁻⁵)^k after k observations.
+**Proof sketch.** Because the tweak binds `E` and `E` is fixed before `b` is drawn, `h = H(·‖b‖E)` is (modeling `H` as a random oracle) uniform and independent of the adversary's choice of `E`; hence `pk = 8(E+h·B)` is uniform over the prime-order subgroup and `Pr[pk∈S] = |S|/2^252` per attempt. Within the window the adversary can prepare at most `q` committed candidates before `b` exists; a union bound gives `q·|S|/2^252`. The only way to exceed this is to predict `b` before publication, i.e. forge/anticipate the BLS beacon, bounded by `Adv^unforge_BLS`. ∎
 
-**NIST entropy score:**
-
-The NIST SP 800-22 frequency test checks bit uniformity. A biased source with bit probability p ≠ 0.5 produces a NIST score below the 0.85 threshold (empirically, p > 0.52 suffices to trigger rejection with 99% probability on 512-bit samples). Scores below 0.85 cause hard rejection.
-
-**Conclusion:** A generator rigged to produce cryptographically weak primes (as in the Dual EC DRBG pattern) would produce statistically anomalous Hamming distributions or entropy scores, triggering biography rejection. □
+**Ordering enforcement.** "`E` fixed before `Beacon(r_d)`" is not self-evident from the beacon alone — it requires the **registration log**: an append-only, monotonic, signed log stamps `commit` with its current round, and verification requires a receipt with `reg_round < r_d`. Once the log clock passes `r_d`, no such receipt can be issued, so a retroactive adversary cannot manufacture the ordering. Residual trust: the honest, append-only operation of the log (v1 single operator; distributed/Merkle audit is future work).
 
 ---
 
-## 7. Baillie-PSW Primality
+## 4. Theorem 3 — Key Secrecy & Forward Secrecy
 
-**Claim:** Every prime p generated by PHANTOM is a genuine prime with overwhelming probability.
+**Key secrecy.** With `e` uniform in `Z_L`, `x = 8(e+h) mod L` is uniform over the cofactor-cleared prime-order subgroup; the KEM's IND-CPA security reduces to CDH/ECDLP on edwards25519 unchanged.
 
-**Primality test stack:**
+**Forward secrecy.** Each file uses a fresh ephemeral scalar `eph`, `eph_pub = eph·B`, session key `HKDF(eph·pk_enc, salt = transcript_hash)`; `eph` is discarded. Recovering a past session key from a later compromise of the recipient's long-term `x_enc` requires computing `eph·pk_enc` from `(x_enc, eph_pub)` without `eph`, i.e. solving ECDLP. ∎
 
-1. **Trial division** (deterministic for small factors): If p has a factor ≤ 1583, it is caught with probability 1.
-
-2. **Miller-Rabin with 20 witnesses** (deterministic for n < 3.317×10²⁴):  
-   For n < 3,317,044,064,679,887,385,961,981, the 20 witnesses {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71} give a **deterministic** primality test (Pomerance, Selfridge, Wagstaff 1980; Jaeschke 1993). No pseudoprime exists below this bound.
-
-3. **Strong Lucas test** (probabilistic for large n):  
-   Using Selfridge's method A. Catches Euler pseudoprimes missed by Miller-Rabin.
-
-4. **Fermat base-2** (final sanity): `2^(p-1) ≡ 1 (mod p)`.
-
-5. **Baillie-PSW** (combined verdict): MR + Strong Lucas. No composite is known to pass Baillie-PSW. The Baillie-PSW conjecture states no such composite exists below 10^10000. Pomerance offers a $620 prize for a counterexample.
-
-For PHANTOM's prime sizes (64–2048 bits), the deterministic MR bound covers all primes up to ~10^24. For larger primes, Baillie-PSW provides the strongest probabilistic guarantee known. □
+**Confidentiality of payload.** AES-256-GCM under a key output by HKDF-SHA256 keyed on the ECDH secret and salted by the transcript hash; IND-CCA2 reduces to AES-GCM AEAD security + HKDF PRF security (standard hybrid argument).
 
 ---
 
-## 8. Open Problems
+## 5. Theorem 4 — Attributability of Klepto Subversion
 
-The following security properties are acknowledged as open or simplified:
+**Claim.** For a generator using `e = PRF_k(·)`, any party holding `k` recovers `x` from the public transcript alone: `x = 8·(e + H(t‖b‖E)) mod L` with `e = PRF_k(·)` and `b = Beacon(r_d)` public.
 
-1. **Full polynomial-time AKS** — The current implementation uses only the AKS fast path (checking perfect powers and small factors). Full AKS (Agrawal-Kayal-Saxena 2002) is deterministic polynomial-time but impractical for large n. For n > 10^6, PHANTOM relies on Baillie-PSW.
+**Proof.** All of `E`, `r_d`, `t` are public; `b` is a public beacon value; `k` yields `e`; the derivation is then a public computation. ∎
 
-2. **NIST score formal sufficiency** — The 0.85 threshold for NIST entropy scores is empirically calibrated, not formally derived from a security reduction. A rigorous proof relating score thresholds to backdoor detection probability is future work.
+This is *attributability*, not prevention (see §6).
 
-3. **Quantum adversary model** — The security proof above assumes a classical PPT adversary. Against a quantum adversary, X25519 is broken (Shor's algorithm). The optional Kyber-768 layer (NIST FIPS 203) provides post-quantum confidentiality when enabled, but the hybrid security proof (classical XOR quantum) is not formalized here.
+---
 
-4. **Signature non-malleability** — Ed25519 signatures are strongly unforgeable (SUF-CMA) but not non-malleable in the standard sense. The current scheme uses signatures for authentication only, not for binding to plaintext content.
+## 6. Impossibility — What Generation-Binding Cannot Do
 
-5. **External audit** — This document is a proof sketch, not a formal security proof. An external cryptographic audit is required before production deployment.
+**Lemma (no non-interactive detection of low-entropy `e`).** For any verification predicate `V(pk, T)` computed from public data, a subverted generator that picks a backdoored `pk_b` and then produces the honestly-distributed transcript conditioned on `pk_b` yields `(pk_b, T_b) ≈_c (pk_h, T_h)` whenever the backdoored public-key marginal is indistinguishable from honest (Young–Yung). Hence no `V` separates them with non-negligible advantage.
+
+**Consequence.** PHANTOM v3 does **not** claim to prevent kleptographic entropy. It confines the adversary to case (c) of the threat model and converts that case into a *non-repudiable, publicly attributable* record. The honest one-line claim: **key-generation subversion is made evident and attributable, never trusted away — and, for steering and post-hoc commitment, prevented under beacon unforgeability and log ordering.**
+
+---
+
+## 7. Open Problems
+
+1. **Formal definition & reduction.** A game-based "generation-binding KEM" definition with the impossibility lemma as a lower bound and Theorems 1–3 as the achievability half — for external review.
+2. **Distributed registration log.** Gossip + Merkle inclusion proofs; remove single-operator trust.
+3. **Constant-time curve.** Current edwards25519 is pure-Python (non-constant-time); route DH through libsodium.
+4. **Post-quantum.** Bind a Kyber-768 hybrid into the envelope; a direct generation-binding proof for lattice keygen is open (Keccak arithmetization).
+5. **External audit.** This is a sketch, not an audit.
