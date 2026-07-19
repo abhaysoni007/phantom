@@ -143,3 +143,40 @@ PHANTOM deliberately sits at.
 **Open (for external formalization).** Machine-checked proofs of Properties I–III;
 tight concrete bounds for Property II under the specific hash-to-`Z_L`;
 a distributed-log model removing single-operator trust in `Log`.
+
+---
+
+## 7. Generality — GenBind[Group]
+
+The construction is not specific to Curve25519. It is a **transform** `GenBind[G]`
+parameterised by any group `G = (𝔾, B, n, c)` — generator `B`, scalar order `n`,
+cofactor `c` — exposing a public recomputation map. The derivation is:
+
+```
+E = e·B ;  h = H(tag‖beacon‖E) mod n ;  x = c·(e+h) mod n ;  pk = c·(E + h·B)
+```
+
+and `VerGen` recomputes `pk = c·(E + h·B)` from public `(E, beacon)`.
+
+**Theorem (interface-level soundness & binding).** For every group `G` in the
+class, `GenBind[G]` satisfies Property I (perfectly) and Property II (with the
+same `N·|S|/n + Adv^unforge_Bcn` bound), because both proofs use only the group
+axioms and the recomputation identity `c·(E+h·B) = (c·(e+h))·B`, never a curve-
+specific fact. Property III inherits the KEM security of `G`.
+
+**Two instantiated instances** (both pass the identical parametrised test suite):
+
+| Instance | Form | Field | Cofactor `c` | Reference-checked |
+|---|---|---|---|---|
+| `Ed25519Group` | twisted Edwards | `2^255−19` | 8 | RFC 8032 basepoint + std Ed25519 verifier |
+| `P256Group` | short Weierstrass | secp256r1 prime | 1 | base-point mul vs `cryptography` lib |
+
+Two working instances across different curve forms, fields, and cofactors
+establish `GenBind` as a **transform**, not a single scheme.
+
+**Boundary (named, not hidden).** The transform requires a *cheap algebraic*
+recomputation map. Lattice KEMs (ML-KEM / Kyber) have no such map — their public
+keys are not `c·(E+h·B)` for a public tweak — so they are **out of scope for
+direct binding** and instead bind transitively via a `GenBind`-bound signing key
+that certifies the lattice public key. Characterising the exact class of
+directly-bindable KEMs is itself a contribution.
