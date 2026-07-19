@@ -96,3 +96,65 @@ def test_beacon_has_chain_id():
     _, pk, beacon = _fixture_chain()
     # chain_id is a stable identifier derived from the public key.
     assert beacon.chain_id == hashlib.sha256(pk).digest()
+
+
+# ------------------------------------------------------------------ real drand
+
+import json
+import os
+import socket
+
+_FIXTURE = json.load(
+    open(os.path.join(os.path.dirname(__file__), "fixtures", "drand_default.json"))
+)
+
+
+def _no_network():
+    try:
+        socket.create_connection(("api.drand.sh", 443), timeout=5).close()
+        return False
+    except OSError:
+        return True
+
+
+def test_real_drand_round_verifies_offline():
+    # Verifies REAL League-of-Entropy signatures from committed fixtures — no
+    # network. Proves the beacon is genuine drand, not a stub.
+    from phantom.core.provenance.drand import DrandBeacon
+
+    pk = bytes.fromhex(_FIXTURE["public_key"])
+    beacon = DrandBeacon(public_key=pk)
+    for r in _FIXTURE["rounds"]:
+        beacon.add_round(
+            r["round"], bytes.fromhex(r["signature"]), bytes.fromhex(r["previous_signature"])
+        )
+    first = _FIXTURE["rounds"][0]
+    assert beacon.value(first["round"]) == bytes.fromhex(first["randomness"])
+
+
+def test_real_drand_forged_signature_rejected():
+    from phantom.core.provenance.drand import DrandBeacon, BeaconVerificationError
+
+    r = _FIXTURE["rounds"][0]
+    forged = bytearray(bytes.fromhex(r["signature"]))
+    forged[10] ^= 0x01
+    beacon = DrandBeacon(public_key=bytes.fromhex(_FIXTURE["public_key"]))
+    beacon.add_round(r["round"], bytes(forged), bytes.fromhex(r["previous_signature"]))
+    with pytest.raises(BeaconVerificationError):
+        beacon.value(r["round"])
+
+
+def test_drand_default_pubkey_is_pinned():
+    from phantom.core.provenance.drand import DRAND_DEFAULT_PUBKEY
+
+    assert DRAND_DEFAULT_PUBKEY.hex() == _FIXTURE["public_key"]
+
+
+@pytest.mark.skipif("_no_network()")
+def test_live_drand_fetch_and_verify():
+    from phantom.core.provenance.drand import DrandClient
+
+    beacon = DrandClient().into_beacon([_FIXTURE["rounds"][0]["round"]])
+    assert beacon.value(_FIXTURE["rounds"][0]["round"]) == bytes.fromhex(
+        _FIXTURE["rounds"][0]["randomness"]
+    )
