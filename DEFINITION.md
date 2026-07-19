@@ -1,0 +1,145 @@
+# Generation-Binding KEM — Formal Definition
+
+**Document ID:** PHANTOM-DEF-001
+**Companion to:** SECURITY_PROOF.md (analysis), PAPER_DATA.md (data)
+
+This document gives a game-based definition of a *generation-binding KEM* (GB-KEM),
+the property PHANTOM v3 targets. It is written so a co-author can lift the games
+and theorem statements directly into a paper. Notation: `λ` is the security
+parameter; `negl` a negligible function; PPT = probabilistic polynomial time;
+`a ← A` samples/assigns; `a ←$ S` samples uniformly from set `S`.
+
+---
+
+## 1. Syntax
+
+A **beacon** `Bcn` is a stateful oracle producing, per round `r ∈ ℕ`, a value
+`Bcn(r) ∈ {0,1}^*` that is (i) *verifiable* — a public predicate `BcnVer(pk_B, r, v)`
+accepts iff `v = Bcn(r)` — and (ii) *unpredictable*: no PPT adversary given
+`{Bcn(r') : r' ≤ t}` predicts `Bcn(r)` for any `r > t` with non-negligible
+probability. (Instantiated by threshold BLS, e.g. drand.)
+
+A **registration log** `Log` is an append-only oracle with a monotone counter
+`clk`. `Log.register(c)` appends `c`, returns a receipt `ρ` binding `c` to the
+current `clk`, and is *ordering-sound*: no PPT adversary obtains a receipt `ρ`
+for `c` with stamped round `< t` after `clk` has passed `t`.
+
+A **GB-KEM** is a tuple of PPT algorithms
+`Π = (Setup, Gen, VerGen, Encaps, Decaps)`:
+
+- `Setup(1^λ) → pp` — public parameters (group, hashes, `pk_B`, log key).
+- `Gen(pp, Bcn, Log) → (pk, sk, T, ρ)` — produces a keypair, a public
+  **transcript** `T` of derivation evidence, and a registration receipt `ρ`.
+- `VerGen(pp, pk, T, ρ) → {0,1}` — public verification of generation.
+- `Encaps(pp, pk, T) → (c, K)` — encapsulation to a *verified* recipient.
+- `Decaps(pp, sk, c) → K` — decapsulation.
+
+**Correctness.** For all honestly generated `(pk, sk, T, ρ)`:
+`VerGen(pp, pk, T, ρ) = 1`, and for `(c,K) ← Encaps(pp, pk, T)`,
+`Decaps(pp, sk, c) = K`.
+
+---
+
+## 2. Property I — Derivation Soundness
+
+The transcript must *determine* the public key: no accepted transcript may be
+consistent with a public key other than the one it recomputes.
+
+**Game `DSound`(𝒜):**
+1. `pp ← Setup(1^λ)`.
+2. `(pk, T, ρ) ← 𝒜(pp, Bcn, Log)`.
+3. 𝒜 wins if `VerGen(pp, pk, T, ρ) = 1` **and** `pk ≠ Φ(pp, T)`, where
+   `Φ` is the deterministic public-key-recomputation function fixed by `Π`.
+
+**Definition.** `Π` is *derivation-sound* if `Pr[𝒜 wins DSound] = 0` for all 𝒜.
+
+> PHANTOM achieves this **perfectly**: `VerGen` computes `Φ(pp,T) = 8·(E+h·B)`
+> and accepts iff it equals `pk`; the two are definitionally equal on acceptance.
+
+---
+
+## 3. Property II — Generation-Binding (anti-steering)
+
+The adversary controls generation and wants a *verified* key inside a weak set
+`S` declared before it learns the derive-round beacon. This captures steering
+and post-hoc/retroactive commitment together.
+
+**Game `GBind`_{S}(𝒜):** `S ⊆ 𝒦` fixed (non-adaptively w.r.t. round `r_d`).
+1. `pp ← Setup(1^λ)`; give 𝒜 oracle access to `Bcn` and `Log`, but 𝒜 may **not**
+   query `Bcn(r)` for `r ≥` its chosen `r_d` until after it commits (the beacon's
+   unpredictability), and `Log` enforces monotone ordering.
+2. `(pk, T, ρ) ← 𝒜^{Bcn,Log}(pp)`.
+3. 𝒜 wins if `VerGen(pp, pk, T, ρ) = 1` **and** `pk ∈ S`.
+
+**Definition.** `Π` is *(q,ε)-generation-binding* if for every `S` and PPT 𝒜
+whose transcript has window `r_d − r_c ≤ q`,
+`Pr[𝒜 wins GBind_S] ≤ q·|S|/|𝒦| + ε`, where `ε ≤ Adv^{unforge}_{Bcn}(𝒜)`.
+
+> PHANTOM: because the tweak `h = H(·‖Bcn(r_d)‖E)` binds `E` and `E` is
+> registered before `r_d` (log ordering) while `Bcn(r_d)` is unpredictable at
+> commit time, `pk` is uniform over the prime-order subgroup independent of 𝒜's
+> choice; the bound follows by a union bound over the `q`-round window plus the
+> beacon-forgery term. (SECURITY_PROOF §3.)
+
+---
+
+## 4. Property III — Key Indistinguishability (for verified keys)
+
+Standard KEM IND-CCA, restricted to keys that pass `VerGen` (the only keys an
+honest sender encapsulates to).
+
+**Game `IND-CCA`(𝒜):**
+1. `pp ← Setup(1^λ)`; `(pk, sk, T, ρ) ← Gen`; require `VerGen(pk,T,ρ)=1`.
+2. `(c*, K_0) ← Encaps(pp, pk, T)`; `K_1 ←$ 𝒦`; `b ←$ {0,1}`; give 𝒜 `(pk,T,c*,K_b)`
+   and a `Decaps(sk,·)` oracle (except on `c*`).
+3. 𝒜 outputs `b'`; advantage `= |Pr[b'=b] − 1/2|`.
+
+**Definition.** `Π` is *IND-CCA* if the advantage is `negl(λ)`.
+
+> PHANTOM: reduces to CDH/ECDLP on edwards25519 (key secrecy), AES-GCM AEAD,
+> and HKDF PRF security, with the transcript hash as HKDF salt. Forward secrecy
+> is the per-file ephemeral variant. (SECURITY_PROOF §4.)
+
+---
+
+## 5. Impossibility — the Boundary of the Definition
+
+No GB-KEM can additionally guarantee *entropy* of the generator's secret input.
+
+**Theorem (informal).** Let `Π` be any GB-KEM whose `VerGen` is a public
+predicate of `(pk, T, ρ)`. There is a subverted `Gen*` that, on adversary key
+`k`, outputs `(pk, T, ρ)` with `VerGen = 1` and `pk` fully predictable to the
+holder of `k`, such that `(pk, T)` is computationally indistinguishable from an
+honest run whenever the backdoored public-key marginal is (Young–Yung 1996).
+
+**Proof idea.** `Gen*` samples `e = PRF_k(·)` and runs `Gen` honestly otherwise.
+Every public value is honestly distributed conditioned on `pk`; the transcript
+carries only public, recomputable data, so any distinguisher for `(pk,T)` is a
+distinguisher for the backdoored key marginal. ∎
+
+**Consequence — the honest claim.** A GB-KEM makes generation *evident and
+verifiable up to the beacon and log*, and provides **attributability** of
+kleptographic subversion (the transcript + escrowed `k` re-derive the key), but
+it **cannot prevent** a generator that draws `e` with no entropy. Any scheme
+claiming otherwise contradicts this theorem. This is the definitional boundary
+PHANTOM deliberately sits at.
+
+---
+
+## 6. What PHANTOM Instantiates
+
+| Definitional object | PHANTOM v3 |
+|---|---|
+| `Bcn`, `BcnVer` | drand / BLS12-381 (`VerifyingBeacon`) |
+| `Log` | append-only monotone Ed25519 log (`reglog.py`) |
+| `Φ` (recompute) | `8·(E + H(tag‖b_rd‖E)·B)` |
+| Transcript `T` | `(suite, chain, r_c, r_d, commit, E_enc, E_sig, pk_enc, pk_sig)` |
+| `Encaps`/`Decaps` | ephemeral Edwards ECDH + HKDF(salt = SHA3-256(T)) + AES-256-GCM |
+| Property I | perfect (recomputation) |
+| Property II | `q ≤ Q_MAX=8`, `ε = Adv^unforge_BLS` |
+| Property III | ECDLP + AES-GCM + HKDF |
+| §5 boundary | klepto attributable, not prevented (eval: 500/500 attributable) |
+
+**Open (for external formalization).** Machine-checked proofs of Properties I–III;
+tight concrete bounds for Property II under the specific hash-to-`Z_L`;
+a distributed-log model removing single-operator trust in `Log`.
