@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(python -m pytest phantom/tests/test_encrypt.py phantom/tests/test_correctness.py phantom/tests/test_properties.py -v)",
-      "Bash(pip install *)"
-    ]
-  }
-}
