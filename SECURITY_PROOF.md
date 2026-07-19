@@ -75,7 +75,26 @@ and keeping the best; `Q_MAX` caps `q`, not `N`. The corrected budget is `N`.
 
 **Forward secrecy.** Each file uses a fresh ephemeral scalar `eph`, `eph_pub = eph·B`, session key `HKDF(eph·pk_enc, salt = transcript_hash)`; `eph` is discarded. Recovering a past session key from a later compromise of the recipient's long-term `x_enc` requires computing `eph·pk_enc` from `(x_enc, eph_pub)` without `eph`, i.e. solving ECDLP. ∎
 
-**Confidentiality of payload.** AES-256-GCM under a key output by HKDF-SHA256 keyed on the ECDH secret and salted by the transcript hash; IND-CCA2 reduces to AES-GCM AEAD security + HKDF PRF security (standard hybrid argument).
+**Confidentiality of payload (explicit hybrid).** Let `Adv^{ind-cca2}_Π(𝒜)` be the adversary's advantage against a single-recipient envelope. We bound it by a game sequence:
+
+```text
+Game 0  Real IND-CCA2 game.                                   Adv = Adv^{ind-cca2}_Π(𝒜)
+Game 1  Replace the ephemeral ECDH secret eph·pk_enc with a
+        uniform group element.                                |Adv1 − Adv0| ≤ Adv^{cdh}_{Curve25519}(ℬ1)
+Game 2  Replace HKDF-SHA256(·, salt=transcript_hash) output
+        with a uniform 32-byte key.                           |Adv2 − Adv1| ≤ Adv^{prf}_{HKDF}(ℬ2)
+Game 3  Replace the AES-256-GCM ciphertext with the encryption
+        of a random message of equal length.                  |Adv3 − Adv2| ≤ Adv^{ae}_{AES-GCM}(ℬ3)
+Game 3  Challenge is independent of the plaintext bit.        Adv3 = 0
+```
+
+Summing the hops:
+
+```text
+Adv^{ind-cca2}_Π(𝒜) ≤ Adv^{cdh}_{Curve25519}(ℬ1) + Adv^{prf}_{HKDF}(ℬ2) + Adv^{ae}_{AES-GCM}(ℬ3)
+```
+
+with the `ℬ_i` running in time `≈ time(𝒜)` plus `O(q_D)` per decryption-oracle query (each answered by the AES-GCM decryption of Game i). The reduction loss is additive in three standard terms and independent of the number of files (the transcript-hash salt domain-separates each recipient's key schedule, so a multi-recipient/multi-file bound multiplies only the AEAD term by the number of ciphertexts). ∎
 
 ---
 
