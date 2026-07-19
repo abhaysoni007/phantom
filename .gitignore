@@ -27,3 +27,8 @@ Thumbs.db
 
 # Local Claude Code settings (per-user, not shared)
 .claude/settings.local.json
+
+# Node / web build
+web/node_modules/
+web/dist/
+node_modules/
