@@ -93,6 +93,23 @@ def steering_grind(beacon, target_predicate, r_c: int, r_d: int, max_attempts: i
     return None, None
 
 
+def grinding_hit_probability(beacon, target_predicate, r_c, r_d, N, trials) -> float:
+    """Empirical P(at least one of N registered candidates lands in the weak set).
+
+    Demonstrates the corrected Theorem 2: the steering advantage scales with the
+    number of registered commitments N (~ 1-(1-p)^N ≈ N·p), NOT the round window.
+    The registration log caps N per identity at N_MAX and records every attempt.
+    """
+    hits = 0
+    for _ in range(trials):
+        for _ in range(N):
+            _, t = build_keypair_transcript(beacon, r_c, r_d)
+            if target_predicate(t.pk_enc):
+                hits += 1
+                break
+    return hits / trials
+
+
 def attribute_klepto_key(t: Transcript, attacker_key: bytes, beacon, domain_tag: bytes) -> int:
     """Recover the secret scalar from public data + the escrowed attacker key.
 

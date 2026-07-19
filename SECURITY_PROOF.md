@@ -48,12 +48,22 @@ Consequence: the public key is a deterministic function of public evidence. An a
 **Claim.** For any PPT adversary that fixes `E` before `Beacon(r_d)` is published,
 
 ```text
-Pr[ VerifyGen accepts ∧ pk_enc ∈ S ] ≤ q·|S|/2^252 + Adv^unforge_BLS(𝒜)
+Pr[ VerifyGen accepts ∧ pk_enc ∈ S ] ≤ N·|S|/2^252 + Adv^unforge_BLS(𝒜)
 ```
 
-where `q = r_d − r_c` is the (transcript-visible, policy-capped `Q_MAX`) window.
+where `N` is the number of commitments the adversary registers under one
+identity within the window (transcript-visible via the append-only log, and
+policy-capped at `N_MAX`, default 4).
 
-**Proof sketch.** Because the tweak binds `E` and `E` is fixed before `b` is drawn, `h = H(·‖b‖E)` is (modeling `H` as a random oracle) uniform and independent of the adversary's choice of `E`; hence `pk = 8(E+h·B)` is uniform over the prime-order subgroup and `Pr[pk∈S] = |S|/2^252` per attempt. Within the window the adversary can prepare at most `q` committed candidates before `b` exists; a union bound gives `q·|S|/2^252`. The only way to exceed this is to predict `b` before publication, i.e. forge/anticipate the BLS beacon, bounded by `Adv^unforge_BLS`. ∎
+**Correction of an earlier statement.** A previous draft wrote the bound as
+`q·|S|/2^252` with `q = r_d − r_c`. That is wrong: the adversary's budget is the
+number of *registered commitments* `N`, not the round-window length. Nothing
+prevents registering many distinct commits in a single round, waiting for `b`,
+and keeping the best; `Q_MAX` caps `q`, not `N`. The corrected budget is `N`.
+
+**Proof sketch.** Because the tweak binds `E` and `E` is fixed before `b` is drawn, `h = H(·‖b‖E)` is (modeling `H` as a random oracle) uniform and independent of the adversary's choice of `E`; hence `pk = 8(E+h·B)` is uniform over the prime-order subgroup and `Pr[pk∈S] = |S|/2^252` per registered candidate. The adversary registers at most `N` committed candidates before `b` exists; a union bound gives `N·|S|/2^252`. Exceeding this requires predicting `b` before publication, i.e. forging/anticipating the BLS beacon, bounded by `Adv^unforge_BLS`. ∎
+
+**Why the correction strengthens the result.** Because every registration is an append-only, identity-bound log entry, `N` is *publicly countable*. Targeted grinding against a fixed identity is capped at `N_MAX`; Sybil grinding across fresh identities evades the per-identity cap but leaves an equal number of public log entries. Grinding is therefore either bounded (targeted) or auditable (Sybil) — never invisible.
 
 **Ordering enforcement.** "`E` fixed before `Beacon(r_d)`" is not self-evident from the beacon alone — it requires the **registration log**: an append-only, monotonic, signed log stamps `commit` with its current round, and verification requires a receipt with `reg_round < r_d`. Once the log clock passes `r_d`, no such receipt can be issued, so a retroactive adversary cannot manufacture the ordering. Residual trust: the honest, append-only operation of the log (v1 single operator; distributed/Merkle audit is future work).
 

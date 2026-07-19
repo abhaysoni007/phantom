@@ -71,14 +71,25 @@ and post-hoc/retroactive commitment together.
 2. `(pk, T, ρ) ← 𝒜^{Bcn,Log}(pp)`.
 3. 𝒜 wins if `VerGen(pp, pk, T, ρ) = 1` **and** `pk ∈ S`.
 
-**Definition.** `Π` is *(q,ε)-generation-binding* if for every `S` and PPT 𝒜
-whose transcript has window `r_d − r_c ≤ q`,
-`Pr[𝒜 wins GBind_S] ≤ q·|S|/|𝒦| + ε`, where `ε ≤ Adv^{unforge}_{Bcn}(𝒜)`.
+**Definition.** `Π` is *(N,ε)-generation-binding* if for every `S` and PPT 𝒜
+that registers at most `N` commitments under one identity within the window,
+`Pr[𝒜 wins GBind_S] ≤ N·|S|/|𝒦| + ε`, where `ε ≤ Adv^{unforge}_{Bcn}(𝒜)`.
 
-> PHANTOM: because the tweak `h = H(·‖Bcn(r_d)‖E)` binds `E` and `E` is
-> registered before `r_d` (log ordering) while `Bcn(r_d)` is unpredictable at
-> commit time, `pk` is uniform over the prime-order subgroup independent of 𝒜's
-> choice; the bound follows by a union bound over the `q`-round window plus the
+> **Correction (was `q·|S|/|𝒦|`).** The adversary's grinding budget is the
+> **number of registered commitments `N`, not the round-window length `q`**: an
+> attacker can register many distinct commitments in one round, wait for
+> `Bcn(r_d)`, and keep whichever transcript lands in `S`. `Q_MAX` bounds `q`,
+> not `N`. The correct bound is `N·|S|/|𝒦|`.
+>
+> The registration log turns this into a *feature*: because it is append-only
+> and binds each registration to an identity, `N` is **publicly countable**, and
+> a per-identity policy cap `N_MAX` (default 4) enforces `N ≤ N_MAX` for targeted
+> grinding against a fixed identity. Sybil mass-grinding across fresh identities
+> evades the per-identity cap but is **publicly auditable** in the log — grinding
+> stops being invisible. Given the tweak `h = H(·‖Bcn(r_d)‖E)` binds `E`, `E` is
+> registered before `r_d` (ordering), and `Bcn(r_d)` is unpredictable at commit
+> time, each of the `N` tries is an independent draw of `pk` over the subgroup;
+> the bound follows by a union bound over the `N` registrations plus the
 > beacon-forgery term. (SECURITY_PROOF §3.)
 
 ---
@@ -136,7 +147,7 @@ PHANTOM deliberately sits at.
 | Transcript `T` | `(suite, chain, r_c, r_d, commit, E_enc, E_sig, pk_enc, pk_sig)` |
 | `Encaps`/`Decaps` | ephemeral Edwards ECDH + HKDF(salt = SHA3-256(T)) + AES-256-GCM |
 | Property I | perfect (recomputation) |
-| Property II | `q ≤ Q_MAX=8`, `ε = Adv^unforge_BLS` |
+| Property II | `N ≤ N_MAX=4` per identity (log-audited), `ε = Adv^unforge_BLS` |
 | Property III | ECDLP + AES-GCM + HKDF |
 | §5 boundary | klepto attributable, not prevented (eval: 500/500 attributable) |
 

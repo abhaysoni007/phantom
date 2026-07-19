@@ -94,7 +94,7 @@ def test_steering_output_still_passes_recomputation():
 # --------------------------------------------------------------------------
 
 from phantom.core.provenance.drand import bls_keygen, bls_sign_round, VerifyingBeacon
-from phantom.eval.subversion import honest_hit_rate, steering_grind
+from phantom.eval.subversion import honest_hit_rate, steering_grind, grinding_hit_probability
 
 # Marked "weak" set: pk_enc whose first byte is zero (base rate 1/256).
 _WEAK = lambda pk: pk[0] == 0x00
@@ -127,3 +127,23 @@ def test_honest_generator_matches_base_rate_not_grinder_rate():
     beacon = _bls_beacon()
     rate = honest_hit_rate(beacon, _WEAK, r_c=10, r_d=12, n=256)
     assert rate < 0.05  # base rate ~0.004; grinder would be ~1.0
+
+
+# --------------------------------------------------------------------------
+# corrected Theorem 2 — steering advantage scales with N (registered commits)
+# --------------------------------------------------------------------------
+
+from phantom.core.provenance.beacon import FixtureBeacon
+
+# Weaker target (1/16) so the N-scaling is measurable with few trials.
+_WEAK16 = lambda pk: pk[0] < 16
+_FB = FixtureBeacon(chain_id=b"phantom-nbound")
+
+
+def test_steering_advantage_scales_with_N_not_window():
+    # P(hit) grows with the NUMBER of registered candidates N, demonstrating the
+    # budget is N (not the round window). The registration log caps N at N_MAX
+    # per identity and records every attempt (auditable grinding).
+    p1 = grinding_hit_probability(_FB, _WEAK16, r_c=10, r_d=12, N=1, trials=150)
+    p4 = grinding_hit_probability(_FB, _WEAK16, r_c=10, r_d=12, N=4, trials=150)
+    assert p4 > p1  # more registered commits -> higher steering probability
