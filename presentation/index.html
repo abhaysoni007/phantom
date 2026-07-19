@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PHANTOM — Generation-Binding Encryption</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#FCFCFD; --ink:#18181B; --muted:#63636e; --faint:#8b8b94;
+  --primary:#4338CA; --verified:#047857; --refused:#B91C1C;
+  --border:#E7E7EC; --paper:#F3F3F6; --card:#FFFFFF;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;overflow:hidden}
+.deck{position:relative;width:100vw;height:100vh;overflow:hidden}
+@media(min-width:769px){.deck{max-width:calc(100vh*16/9);max-height:calc(100vw*9/16);margin:auto;position:absolute;inset:0}}
+.slide{position:absolute;inset:0;padding:5.2% 6.2%;opacity:0;visibility:hidden;transition:opacity .35s ease;background:var(--bg);display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.slide.active{opacity:1;visibility:visible}
+.slide.center{align-items:center;text-align:center}
+
+.kicker{font-family:'IBM Plex Mono',monospace;font-size:clamp(10px,.82vw,13px);letter-spacing:.18em;text-transform:uppercase;color:var(--primary);display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.kicker::after{content:"";height:1px;width:34px;background:color-mix(in srgb,var(--primary) 45%,transparent)}
+.kicker .dim{color:var(--faint)}
+h1{font-family:'Fraunces',serif;font-weight:500;letter-spacing:-.02em;line-height:1.02}
+h2{font-family:'Fraunces',serif;font-weight:500;letter-spacing:-.015em;line-height:1.06;font-size:clamp(26px,3.5vw,46px);max-width:20ch}
+h2.wide{max-width:28ch}
+.accent{color:var(--primary)}
+p{color:var(--muted);line-height:1.6;font-size:clamp(14px,1.35vw,19px)}
+.lead{font-size:clamp(16px,1.6vw,22px);max-width:60ch}
+em{font-style:normal;color:var(--ink);font-weight:500}
+mono,.mono{font-family:'IBM Plex Mono',monospace}
+code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:var(--paper);border-radius:5px;padding:1px 6px;color:#3a3a44}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center;margin-top:8px}
+.cols.t{align-items:start}
+.stack>*+*{margin-top:16px}
+
+.algo{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px 24px;font-family:'IBM Plex Mono',monospace;font-size:clamp(11px,1.05vw,15px);line-height:1.85;box-shadow:0 1px 2px rgba(20,20,40,.03)}
+.algo .kw{color:var(--primary);font-weight:600}
+.algo .cm{color:var(--faint)}
+.algo .hl{color:var(--verified);font-weight:600}
+.algo .ttl{display:block;font-size:.8em;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:12px;font-weight:600}
+
+.thm{border-left:3px solid var(--primary);background:var(--paper);border-radius:0 12px 12px 0;padding:20px 26px}
+.thm .lbl{font-family:'IBM Plex Mono',monospace;font-size:.78em;letter-spacing:.1em;text-transform:uppercase;color:var(--primary);font-weight:600;margin-bottom:8px;display:block}
+.thm .st{font-size:clamp(15px,1.5vw,21px);color:var(--ink);line-height:1.5;font-weight:500}
+.thm .pf{margin-top:12px;font-size:clamp(12px,1.15vw,16px);color:var(--muted)}
+
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:15px;max-width:60ch}
+ul.clean li{position:relative;padding-left:30px;color:var(--muted);font-size:clamp(13px,1.3vw,18px);line-height:1.5}
+ul.clean li::before{content:"";position:absolute;left:0;top:.52em;width:9px;height:9px;border-radius:2px;background:var(--primary);opacity:.85}
+ul.clean li b{color:var(--ink);font-weight:600}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.cards.two{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;box-shadow:0 1px 2px rgba(20,20,40,.03)}
+.card h3{font-family:'IBM Plex Sans',sans-serif;font-size:clamp(14px,1.3vw,18px);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:9px}
+.card p{font-size:clamp(12px,1.12vw,15px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--primary);flex:none}
+
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--border);gap:1px;margin-top:6px}
+.stat{background:var(--card);padding:24px}
+.stat .v{font-family:'Fraunces',serif;font-weight:500;font-size:clamp(24px,3vw,40px);letter-spacing:-.02em}
+.stat .l{font-size:clamp(12px,1.1vw,15px);font-weight:600;margin-top:4px}
+.stat .s{font-size:clamp(10px,.95vw,13px);color:var(--faint);margin-top:2px}
+
+.shot{width:100%;border:1px solid var(--border);border-radius:12px;box-shadow:0 18px 44px -22px rgba(20,20,50,.35);display:block}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:clamp(10px,.9vw,13px);color:var(--faint);margin-top:14px;letter-spacing:.02em}
+
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:clamp(11px,1.05vw,14px);font-weight:500;border-radius:999px;padding:5px 13px;border:1px solid var(--border)}
+.pill.ok{color:var(--verified);background:color-mix(in srgb,var(--verified) 8%,white);border-color:transparent}
+.pill.no{color:var(--refused);background:color-mix(in srgb,var(--refused) 8%,white);border-color:transparent}
+.pill.n{color:var(--muted);background:var(--paper);border-color:transparent}
+.pillrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+.scope{width:100%;border-collapse:collapse;margin-top:6px;font-size:clamp(12px,1.2vw,16px)}
+.scope td{border:1px solid var(--border);padding:13px 16px;vertical-align:top}
+.scope td:first-child{font-weight:600;width:34%}
+.scope .y{color:var(--verified);font-weight:600}
+.scope .x{color:var(--refused);font-weight:600}
+
+.games{display:flex;flex-direction:column;gap:10px}
+.game{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 18px}
+.game .g{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--primary);font-size:.9em}
+.game .d{font-size:clamp(12px,1.15vw,16px);color:var(--muted)}
+.game .b{font-family:'IBM Plex Mono',monospace;font-size:clamp(11px,1vw,14px);color:var(--ink);white-space:nowrap}
+
+.meta{font-family:'IBM Plex Mono',monospace;font-size:clamp(11px,1vw,14px);color:var(--faint);letter-spacing:.03em}
+.title-wm{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:30px}
+.hex{width:34px;height:34px}
+.links{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px}
+.links a{color:var(--primary);text-decoration:none;font-size:clamp(12px,1.15vw,16px);font-weight:500;border-bottom:1px solid transparent}
+.links a:hover{border-color:var(--primary)}
+.foot{position:absolute;left:6.2%;bottom:4%;font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.8vw,11px);color:var(--faint);letter-spacing:.08em}
+
+.progress{position:fixed;top:0;left:0;height:3px;background:var(--primary);transition:width .3s;z-index:1000}
+.nav{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;z-index:1000}
+.nav button{background:var(--card);border:1px solid var(--border);color:var(--ink);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1;transition:.2s}
+.nav button:hover{background:var(--paper);border-color:var(--primary);color:var(--primary)}
+.counter{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--faint)}
+.animate>*{opacity:0;animation:rise .55s cubic-bezier(.16,1,.3,1) forwards}
+.animate>*:nth-child(1){animation-delay:.05s}.animate>*:nth-child(2){animation-delay:.12s}
+.animate>*:nth-child(3){animation-delay:.19s}.animate>*:nth-child(4){animation-delay:.26s}
+.animate>*:nth-child(5){animation-delay:.33s}.animate>*:nth-child(6){animation-delay:.4s}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="progress" id="pg"></div>
+<div class="deck">
+
+<!-- 1 · TITLE -->
+<section class="slide center active">
+  <div class="animate">
+    <div class="title-wm">
+      <svg class="hex" viewBox="0 0 24 24" fill="none" stroke="#4338CA" stroke-width="1.5"><path d="M21 16.05v-8.1a2 2 0 0 0-1-1.73l-7-4.05a2 2 0 0 0-2 0l-7 4.05a2 2 0 0 0-1 1.73v8.1a2 2 0 0 0 1 1.73l7 4.05a2 2 0 0 0 2 0l7-4.05a2 2 0 0 0 1-1.73Z"/></svg>
+      <span style="font-family:'IBM Plex Mono';letter-spacing:.24em;text-transform:uppercase;font-size:14px;color:var(--faint)">Generation-Binding Encryption</span>
+    </div>
+    <h1 style="font-size:clamp(52px,9vw,124px)">PHANTOM</h1>
+    <p class="lead" style="margin:22px auto 0;max-width:52ch">Key generation, verified by <span class="accent" style="font-weight:500">recomputation</span> — evidence of honest derivation wired into the salt of every encryption.</p>
+    <div class="meta" style="margin-top:34px">Research prototype · v3 · reduces to standard assumptions + a public randomness beacon</div>
+  </div>
+  <div class="foot">github.com/abhaysoni007/phantom</div>
+</section>
+
+<!-- 2 · MOTIVATION -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">01 <span class="dim">Motivation</span></div>
+    <h2 class="wide">Random-number quality is invisible above the RNG.</h2>
+    <ul class="clean" style="margin-top:8px">
+      <li><b>Dual_EC_DRBG (2013).</b> A standardized generator carried a deliberate backdoor — output predictable to whoever held a secret constant.</li>
+      <li>The attack worked because a subverted generator emits bytes that <b>look fine</b>. Nothing downstream ever questions provenance.</li>
+      <li>Every protocol above the RNG simply <b>trusts</b> that keys were honestly generated. That trust is unverifiable — and exploitable.</li>
+    </ul>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 3 · WHY DETECTION FAILS -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">02 <span class="dim">The theory gap</span></div>
+      <h2>You cannot test your way out of subversion.</h2>
+      <p class="lead">Statistical "health checks" on an RNG are provably insufficient against a real adversary.</p>
+    </div>
+    <div class="stack">
+      <div class="thm"><span class="lbl">Young–Yung 1996 · Kleptography</span><div class="st">A backdoored key generator can be made <em>computationally indistinguishable</em> from an honest one.</div></div>
+      <div class="thm"><span class="lbl">Bellare–Paterson–Rogaway 2014</span><div class="st">Algorithm-substitution attacks exist for randomized schemes — detection-by-testing cannot catch them.</div></div>
+      <p style="font-size:clamp(13px,1.25vw,17px)">⇒ The answer is not <em>detection</em>. It is <em>verifiable derivation</em>.</p>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 4 · THE IDEA -->
+<section class="slide center">
+  <div class="animate">
+    <div class="kicker" style="justify-content:center">03 <span class="dim">The idea</span></div>
+    <h2 class="wide" style="max-width:24ch;font-size:clamp(30px,4.6vw,62px);margin:0 auto">A subverted generator doesn't get <span class="accent">detected</span> — it gets <span class="accent">refused.</span></h2>
+    <p class="lead" style="margin:26px auto 0;max-width:56ch">Make the public key a deterministic, publicly <em>recomputable</em> function of committed evidence, then consume that evidence as the KDF salt of every encryption. Provenance failure becomes a decryption failure.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 5 · CONTRIBUTIONS -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">04 <span class="dim">Contributions</span></div>
+    <h2 class="wide">What this work delivers.</h2>
+    <ul class="clean" style="max-width:78ch;margin-top:6px">
+      <li><b>Generation-binding, in-protocol.</b> The derivation transcript's hash is the HKDF salt at every encapsulation; the sender refuses to encrypt to a key that fails verification.</li>
+      <li><b>Verification = recomputation.</b> Zero proof bytes — no SNARK, no sigma protocol, no trusted setup.</li>
+      <li><b>A transform, not a scheme.</b> <code>GenBind[Group]</code> over any group with a public recomputation map — two instances (Ed25519, P-256).</li>
+      <li><b>Bounded &amp; auditable steering.</b> A registration log makes the grinding budget <code>N</code> publicly countable and capped.</li>
+      <li><b>Definition + impossibility.</b> A GB-KEM security game and a Young–Yung boundary — built exactly to the achievable limit.</li>
+    </ul>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 6 · BUILDING BLOCKS -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">05 <span class="dim">Building blocks</span></div>
+    <h2 class="wide">Three public primitives.</h2>
+    <div class="cards" style="margin-top:14px">
+      <div class="card"><h3><span class="dot"></span>Verifiable beacon</h3><p>A public randomness beacon whose round values are <b>unforgeable</b> and <b>unpredictable before publication</b>. Instantiated by threshold BLS — the drand chain.</p></div>
+      <div class="card"><h3><span class="dot"></span>Registration log</h3><p>Append-only, monotone, signed. Stamps each commitment with its current round and binds it to a registrant identity — enabling ordering &amp; grinding accounting.</p></div>
+      <div class="card"><h3><span class="dot"></span>Group with recompute</h3><p>Any prime-order (or known-cofactor) group exposing <code>pk = c·(E + h·B)</code>. The transform is defined at this interface.</p></div>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 7 · CONSTRUCTION ALGO -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">06 <span class="dim">Construction</span></div>
+      <h2>Additive commit-then-beacon derivation.</h2>
+      <p class="lead">The secret <code>e</code> is committed as <code>E = e·B</code> <em>before</em> the derive-round beacon exists. The beacon then fixes a tweak that steers the key out of the adversary's control.</p>
+      <div class="pillrow"><span class="pill n">commit at r_c</span><span class="pill n">derive at r_d &gt; r_c</span></div>
+    </div>
+    <div class="algo">
+      <span class="ttl">Derive(e, beacon, tag)</span>
+      <span class="cm"># e ← Z_L drawn locally, committed</span><br>
+      E&nbsp;&nbsp;= e·B<br>
+      b&nbsp;&nbsp;= <span class="kw">Beacon</span>(r_d)&nbsp;&nbsp;<span class="cm"># unpredictable</span><br>
+      h&nbsp;&nbsp;= H("PHANTOM/v3" ‖ tag ‖ b ‖ E) mod L<br>
+      <span class="hl">x&nbsp;&nbsp;= 8·(e + h) mod L</span>&nbsp;&nbsp;<span class="cm"># secret</span><br>
+      <span class="hl">pk = 8·(E + h·B)</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># = x·B, public</span><br><br>
+      <span class="cm"># transcript hash → HKDF salt of every</span><br>
+      <span class="cm"># encapsulation to this key</span>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 8 · VERIFYGEN ALGO -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">07 <span class="dim">Verification</span></div>
+      <h2>The public key is its own proof.</h2>
+      <p class="lead">A verifier holding only the public transcript recomputes <code>pk</code> from <code>(E, beacon)</code>. Acceptance is equality — there is nothing to prove and nothing to trust.</p>
+      <div class="pillrow"><span class="pill ok">zero proof bytes</span><span class="pill ok">no trusted setup</span></div>
+    </div>
+    <div class="algo">
+      <span class="ttl">VerifyGen(E, beacon, tag, pk)</span>
+      <span class="kw">assert</span> not small_order(E)<br>
+      h&nbsp;&nbsp;= H("PHANTOM/v3" ‖ tag ‖ Beacon(r_d) ‖ E) mod L<br>
+      pk' = 8·(E + h·B)<br>
+      <span class="kw">return</span> <span class="hl">pk' == pk</span><br><br>
+      <span class="cm"># + registration receipt proves</span><br>
+      <span class="cm">#   reg_round &lt; r_d&nbsp;&nbsp;(ordering)</span><br>
+      <span class="cm">#   count(id) ≤ N_MAX&nbsp;(grinding cap)</span>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 9 · SCREENSHOT VERIFY -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">07 <span class="dim">Live · recompute &amp; verify</span></div>
+    <img class="shot" src="screenshots/04-verify-match.png" alt="recompute and verify" style="max-height:70vh;object-fit:contain;object-position:left" />
+    <div class="cap">A real key derived against the drand chain — recomputed <span class="mono">pk_enc</span> matches the claimed value. Verification is recomputation.</div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 10 · THEOREM 1 -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">08 <span class="dim">Security · Property I</span></div>
+    <h2 class="wide">Derivation soundness — perfect.</h2>
+    <div class="thm" style="max-width:80ch;margin-top:10px">
+      <span class="lbl">Theorem 1</span>
+      <div class="st">Pr[ VerifyGen(E,b,t,pk)=1 ∧ pk ≠ 8·(E+h·B) ] = 0.</div>
+      <div class="pf">Proof. VerifyGen recomputes <code>8·(E+h·B)</code> and accepts iff it equals <code>pk</code>; acceptance <em>is</em> the equality. No computational assumption is used. ∎</div>
+    </div>
+    <p class="lead" style="margin-top:6px">The adversary's only freedom is the choice of <code>E</code> — and the tweak forces <code>E</code> to be fixed before the beacon is known.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 11 · THEOREM 2 -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">09 <span class="dim">Security · Property II</span></div>
+    <h2 class="wide">Anti-steering — the budget is N, not the window.</h2>
+    <div class="thm" style="max-width:82ch;margin-top:8px">
+      <span class="lbl">Theorem 2 (corrected)</span>
+      <div class="st">Pr[ accepts ∧ pk ∈ S ] ≤ <span class="mono">N·|S| / 2²⁵² + Adv<sup>unforge</sup><sub>BLS</sub></span></div>
+      <div class="pf"><b>N</b> = commitments a registrant registers in the window. An earlier draft wrote <code>q = r_d − r_c</code> — wrong: an attacker registers many commits in one round, waits for the beacon, keeps the best. <code>Q_MAX</code> caps <code>q</code>, not <code>N</code>.</div>
+    </div>
+    <p class="lead" style="margin-top:4px">The fix strengthens the result: the append-only log makes <code>N</code> <em>publicly countable</em> — grinding is bounded (per identity, <code>N_MAX=4</code>) or auditable (Sybil), never invisible.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 12 · DATA / CHART -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">10 <span class="dim">Evaluation · Figure 1</span></div>
+      <h2>Empirical steering matches theory.</h2>
+      <p class="lead">Hit probability grows as <span class="mono">1−(1−p)ᴺ</span> with the number of registered commitments (base <span class="mono">p = 1/16</span>). Measured against predicted, over 400 trials each.</p>
+      <div class="pillrow"><span class="pill ok">honest: 1000/1000, 0 false rejects</span></div>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 20px 14px">
+      <div style="height:clamp(220px,34vh,320px)"><canvas id="nchart"></canvas></div>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 13 · REGISTRATION LOG -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">11 <span class="dim">Ordering</span></div>
+      <h2>The log closes post-hoc steering.</h2>
+      <p class="lead">The beacon gives unpredictability; the log gives <em>ordering</em>. A monotone clock stamps each commit — once it passes <code>r_d</code>, no receipt with <code>reg_round &lt; r_d</code> can ever be issued.</p>
+      <div class="pillrow"><span class="pill ok">post-hoc E → rejected</span><span class="pill ok">grinding → logged</span></div>
+    </div>
+    <div class="algo">
+      <span class="ttl">verify_registration</span>
+      <span class="kw">assert</span> receipt.commit == T.commit<br>
+      <span class="kw">assert</span> verify_sig(log_pk, receipt)<br>
+      <span class="kw">assert</span> <span class="hl">receipt.reg_round &lt; T.r_d</span>&nbsp;<span class="cm"># ordering</span><br>
+      <span class="kw">assert</span> <span class="hl">count(id, window) ≤ N_MAX</span>&nbsp;<span class="cm"># budget</span><br>
+      <span class="kw">return</span> True<br><br>
+      <span class="cm"># append-only ⇒ every attempt is a</span><br>
+      <span class="cm"># public, attributable record</span>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 14 · THEOREM 3 GAME HOP -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">12 <span class="dim">Security · Property III</span></div>
+    <h2 class="wide">Confidentiality — IND-CCA2 by a game sequence.</h2>
+    <div class="games" style="max-width:88ch;margin-top:8px">
+      <div class="game"><span class="g">G1</span><span class="d">Replace the ephemeral ECDH secret with a uniform element</span><span class="b">≤ Adv<sup>cdh</sup></span></div>
+      <div class="game"><span class="g">G2</span><span class="d">Replace HKDF(·, salt = transcript hash) with a uniform key</span><span class="b">≤ Adv<sup>prf</sup><sub>HKDF</sub></span></div>
+      <div class="game"><span class="g">G3</span><span class="d">Replace the AES-256-GCM ciphertext with a random string</span><span class="b">≤ Adv<sup>ae</sup><sub>GCM</sub></span></div>
+    </div>
+    <div class="thm" style="max-width:88ch;margin-top:14px"><div class="st mono" style="font-size:clamp(13px,1.35vw,18px)">Adv<sup>ind-cca2</sup> ≤ Adv<sup>cdh</sup><sub>Curve25519</sub> + Adv<sup>prf</sup><sub>HKDF</sub> + Adv<sup>ae</sup><sub>AES-GCM</sub></div><div class="pf">Additive loss in three standard terms; the transcript-hash salt domain-separates each recipient's key schedule. Per-file forward secrecy from ephemeral keys. ∎</div></div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 15 · IMPOSSIBILITY / SCOPE -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">13 <span class="dim">The honest boundary</span></div>
+      <h2>What it cannot do — stated, not hidden.</h2>
+      <p class="lead">A generator seeded by a hidden PRF (<code>e = PRF_k</code>) passes verification. By Young–Yung this is <em>provably undetectable</em> non-interactively.</p>
+      <p class="lead">But given the escrowed key, the secret is re-derived from public data. Subversion becomes <em>attributable</em>, not trusted away.</p>
+    </div>
+    <table class="scope">
+      <tr><td>Key steering</td><td class="y">Prevented — beacon unpredictability</td></tr>
+      <tr><td>Post-hoc commitment</td><td class="y">Prevented — log ordering</td></tr>
+      <tr><td>Pre-committed backdoor</td><td class="y">Rejected by recomputation</td></tr>
+      <tr><td>Kleptographic entropy</td><td class="x">Not prevented — but attributable</td></tr>
+    </table>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 16 · TRANSFORM + INSTANCES -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">14 <span class="dim">Generality</span></div>
+    <h2 class="wide">Two curves. One transform.</h2>
+    <p class="lead">Soundness &amp; binding are proved at the interface level, so they hold for every instance. Two genuinely different groups pass the identical binding suite.</p>
+    <img class="shot" src="screenshots/07-transform.png" alt="GenBind transform instances" style="max-height:52vh;object-fit:contain;object-position:left;margin-top:6px" />
+    <div class="cap">Boundary named: lattice KEMs (ML-KEM) have no cheap recomputation map — they bind transitively, not directly.</div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 17 · ARCHITECTURE -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">15 <span class="dim">System</span></div>
+    <h2 class="wide">Provenance flows into the key schedule.</h2>
+    <img class="shot" src="screenshots/08-architecture.png" alt="architecture" style="max-height:58vh;object-fit:contain;object-position:left;margin-top:4px" />
+    <div class="cap">The transcript hash flows from provenance into the KEM as the HKDF salt — binding every session key to how its key material was generated.</div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 18 · EVALUATION -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">16 <span class="dim">Evaluation</span></div>
+    <h2 class="wide">Real drand. Real numbers.</h2>
+    <div class="statgrid" style="margin-top:10px">
+      <div class="stat"><div class="v">217</div><div class="l">tests passing</div><div class="s">2 skipped (Kyber)</div></div>
+      <div class="stat"><div class="v">0</div><div class="l">false rejects</div><div class="s">1,000 honest keygens</div></div>
+      <div class="stat"><div class="v">500/500</div><div class="l">klepto attributable</div><div class="s">re-derived from public data</div></div>
+      <div class="stat"><div class="v">2</div><div class="l">curve instances</div><div class="s">Ed25519 + P-256</div></div>
+    </div>
+    <p class="lead" style="margin-top:16px">The demo derives against real League-of-Entropy randomness, recomputes the key, <em>refuses</em> a steered generator, and re-derives a klepto key from public data — end to end.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 19 · RELATED WORK -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">17 <span class="dim">Positioning</span></div>
+    <h2 class="wide">Where it sits, and the delta.</h2>
+    <table class="scope" style="font-size:clamp(11px,1.15vw,15px)">
+      <tr><td>Juels–Guajardo '02 · Goldberg '19</td><td>Verifiable keygen randomness — as an <em>out-of-band certificate</em>. PHANTOM consumes it as a live KDF salt, enforced in-protocol.</td></tr>
+      <tr><td>Cliptography · watchdog (RTYZ '16–'18)</td><td>Formalizes testing a subverted component. PHANTOM replaces testing with recomputation + a public grinding ledger.</td></tr>
+      <tr><td>Reverse firewalls (Mironov–SD '15)</td><td>Active re-randomization by a trusted proxy. PHANTOM needs no online proxy — verification is offline.</td></tr>
+      <tr><td>TLS 1.3 / Noise key schedule</td><td>Transcript-in-salt is standard practice; the novelty is <em>what</em> is committed: verifiable generation provenance.</td></tr>
+    </table>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 20 · LIMITATIONS -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">18 <span class="dim">Limitations &amp; future work</span></div>
+    <h2 class="wide">Honest open problems.</h2>
+    <ul class="clean" style="max-width:80ch;margin-top:6px">
+      <li><b>Proofs are rigorous sketches</b>, not machine-checked. Full game-based proofs of Properties I–III are for external review.</li>
+      <li><b>Single-operator log.</b> v1 trusts an append-only operator; gossip + Merkle inclusion proofs remove that trust.</li>
+      <li><b>Constant-time curve.</b> The reference implementation is pure-Python; production routes DH through libsodium.</li>
+      <li><b>Post-quantum.</b> A Kyber-768 hybrid is specified but not yet wired into the envelope; direct binding of lattice keygen is open.</li>
+    </ul>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 21 · CONCLUSION -->
+<section class="slide center">
+  <div class="animate">
+    <div class="kicker" style="justify-content:center">19 <span class="dim">Conclusion</span></div>
+    <h2 style="max-width:26ch;font-size:clamp(28px,4.4vw,58px);margin:0 auto">Subversion made evident, attributable — and refused.</h2>
+    <p class="lead" style="margin:26px auto 0;max-width:60ch">We made key generation verifiable by recomputation — zero proof bytes — and wired the evidence into every encryption. A subverted generator doesn't get detected. It gets refused.</p>
+    <div class="links" style="justify-content:center;margin-top:34px">
+      <a href="https://github.com/abhaysoni007/phantom">Repository</a>
+      <a href="https://github.com/abhaysoni007/phantom/blob/main/DEFINITION.md">DEFINITION.md</a>
+      <a href="https://github.com/abhaysoni007/phantom/blob/main/SECURITY_PROOF.md">SECURITY_PROOF.md</a>
+    </div>
+  </div>
+  <div class="foot" style="left:50%;transform:translateX(-50%)">MIT · research prototype — not for production without external audit</div>
+</section>
+
+</div><!-- /deck -->
+
+<div class="nav">
+  <button onclick="prev()">←</button>
+  <span class="counter"><span id="cur">1</span> / <span id="tot">21</span></span>
+  <button onclick="next()">→</button>
+</div>
+
+<script>
+let cur=1;const slides=document.querySelectorAll('.slide');const tot=slides.length;
+document.getElementById('tot').textContent=tot;
+let chartDone=false;
+function show(n){
+  cur=Math.max(1,Math.min(tot,n));
+  slides.forEach((s,i)=>s.classList.toggle('active',i===cur-1));
+  document.getElementById('cur').textContent=cur;
+  document.getElementById('pg').style.width=(cur/tot*100)+'%';
+  // re-trigger entrance animation
+  const a=slides[cur-1].querySelector('.animate');
+  if(a){a.querySelectorAll('*').forEach(el=>{el.style.animation='none';el.offsetHeight;el.style.animation=''});}
+  if(cur===12&&!chartDone){drawChart();chartDone=true;}
+}
+function next(){show(cur+1)}function prev(){show(cur-1)}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();next()}
+  if(e.key==='ArrowLeft'){e.preventDefault();prev()}
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.nav')&&!e.target.closest('a'))next()});
+function drawChart(){
+  new Chart(document.getElementById('nchart'),{
+    type:'bar',
+    data:{labels:['N = 1','N = 2','N = 4','N = 8'],
+      datasets:[
+        {label:'measured',data:[0.062,0.128,0.225,0.403],backgroundColor:'#4338CA',borderRadius:5,barPercentage:.62,categoryPercentage:.7},
+        {label:'predicted',data:[0.062,0.121,0.228,0.403],backgroundColor:'#C7C9F0',borderRadius:5,barPercentage:.62,categoryPercentage:.7}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',align:'end',labels:{color:'#63636e',font:{family:'IBM Plex Sans',size:12},boxWidth:12,boxHeight:12,usePointStyle:true,pointStyle:'circle'}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#63636e',font:{family:'IBM Plex Mono',size:12}}},
+        y:{beginAtZero:true,max:0.45,grid:{color:'#EDEDF1'},ticks:{color:'#8b8b94',font:{family:'IBM Plex Mono',size:11}}}
+      }}
+  });
+}
+show(1);
+</script>
+</body>
+</html>
