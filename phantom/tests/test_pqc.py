@@ -43,21 +43,23 @@ def test_kyber_encap_decap():
     assert len(ss1) == 32
 
 
-@skip_no_pqc
+# The hybrid combiner is pure hashing — it needs no liboqs and is tested
+# unconditionally. It binds the classical + PQ shared secrets to the v3
+# transcript hash (not the demolished v1 biography commitment).
+
 def test_hybrid_key_properties():
     from phantom.core.crypto.pqc import hybrid_session_key
     classical = os.urandom(32)
     kyber = os.urandom(32)
-    bio = os.urandom(32)
-    h = hybrid_session_key(classical, kyber, bio)
+    transcript_hash = os.urandom(32)
+    h = hybrid_session_key(classical, kyber, transcript_hash)
     assert len(h) == 32
     assert h != classical
     assert h != kyber
     assert h != hashlib.sha3_256(classical + kyber).digest()
 
 
-@skip_no_pqc
-def test_different_bio_different_hybrid_key():
+def test_different_transcript_different_hybrid_key():
     from phantom.core.crypto.pqc import hybrid_session_key
     classical, kyber = os.urandom(32), os.urandom(32)
     h1 = hybrid_session_key(classical, kyber, os.urandom(32))

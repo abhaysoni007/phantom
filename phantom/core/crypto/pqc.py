@@ -1,13 +1,20 @@
 """
 Post-quantum key encapsulation: CRYSTALS-Kyber-768 (NIST FIPS 203 ML-KEM).
-Hybrid: session_key = SHA3-256(classical_shared || kyber_shared || bio_commitment)
-Breaking requires breaking BOTH X25519 AND Kyber-768 simultaneously.
 
-Graceful fallback: if liboqs not installed, PQC_AVAILABLE = False.
-Classical-only encryption still works — never hard crash.
+Hybrid combiner (GHP18-style):
+    session_key = SHA3-256(classical_shared || kem_shared || transcript_hash)
+Breaking confidentiality requires breaking BOTH the classical ECDH AND Kyber-768,
+and the result is still bound to the v3 generation-binding transcript hash.
+
+Graceful fallback: if liboqs is not installed, PQC_AVAILABLE = False and the
+Kyber functions raise; the classical path is unaffected. The combiner itself is
+pure hashing and always available.
+
+STATUS: primitives + combiner implemented and tested. Wiring the Kyber
+ciphertext into the .phantom envelope (flags bit 0) requires a Kyber public key
+in the recipient keypair and is the remaining P4 step — pending a liboqs build
+in the target environment.
 """
-# STATUS: Prototype module. Envelope integration deferred to v0.2.
-# flags field in envelope.py is hardcoded 0x0000 in v0.1.
 import hashlib
 import warnings
 
@@ -59,11 +66,12 @@ def kyber_decapsulate(secret_key: bytes, ciphertext: bytes) -> bytes:
 
 def hybrid_session_key(
     classical_shared: bytes,
-    kyber_shared: bytes,
-    biography_commitment: bytes,
+    kem_shared: bytes,
+    transcript_hash: bytes,
 ) -> bytes:
     """
-    Combine classical ECDH + Kyber shared secrets via SHA3-256.
-    Security: breaking requires breaking BOTH simultaneously.
+    Combine classical ECDH + Kyber shared secrets, bound to the v3 transcript
+    hash, via SHA3-256. Breaking confidentiality requires breaking BOTH KEMs.
+    Pure hashing — available regardless of liboqs.
     """
-    return hashlib.sha3_256(classical_shared + kyber_shared + biography_commitment).digest()
+    return hashlib.sha3_256(classical_shared + kem_shared + transcript_hash).digest()
