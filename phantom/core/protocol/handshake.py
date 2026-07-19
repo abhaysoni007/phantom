@@ -1,28 +1,26 @@
-import os
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+"""
+Per-file ephemeral key agreement over edwards25519 (forward secrecy).
+
+The recipient's long-term encryption key (pk_enc) is generation-bound; the
+per-file ephemeral scalar is transient and discarded after use, giving forward
+secrecy. The HKDF salt is the recipient's transcript hash, so the session key
+is bound to how the recipient's key was generated.
+"""
 from phantom.core.crypto.kdf import derive_key
+from phantom.core.provenance.derive import generate_secret
+from phantom.core.provenance.sign import ecdh_shared
+from phantom.core.provenance import ed25519 as ec
 
 
-def ephemeral_ecdh(recipient_public_bytes: bytes, biography_commitment: bytes) -> tuple[bytes, bytes]:
-    """
-    Generate ephemeral X25519 keypair, ECDH with recipient public key.
-    Returns (ephemeral_public_bytes, derived_session_key).
-    """
-    ephemeral = X25519PrivateKey.generate()
-    recipient_pub = X25519PublicKey.from_public_bytes(recipient_public_bytes)
-    shared = ephemeral.exchange(recipient_pub)
-    session_key = derive_key(shared, biography_commitment)
-    pub_bytes = ephemeral.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    return pub_bytes, session_key
+def ephemeral_ecdh(recipient_pk_enc: bytes, salt: bytes):
+    """Sender side: fresh ephemeral key, returns (ephemeral_pub, session_key)."""
+    eph = generate_secret()
+    eph_pub = ec.point_encode(ec.scalar_mul(eph, ec.B))
+    shared = ecdh_shared(eph, recipient_pk_enc)
+    return eph_pub, derive_key(shared, salt)
 
 
-def recipient_ecdh(
-    recipient_private,
-    ephemeral_public_bytes: bytes,
-    biography_commitment: bytes,
-) -> bytes:
-    """Recipient derives same session key from ephemeral public + own private."""
-    ephemeral_pub = X25519PublicKey.from_public_bytes(ephemeral_public_bytes)
-    shared = recipient_private.exchange(ephemeral_pub)
-    return derive_key(shared, biography_commitment)
+def recipient_ecdh(x_enc: int, ephemeral_pub: bytes, salt: bytes) -> bytes:
+    """Recipient side: reconstruct the session key from the ephemeral pubkey."""
+    shared = ecdh_shared(x_enc, ephemeral_pub)
+    return derive_key(shared, salt)

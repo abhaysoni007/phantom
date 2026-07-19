@@ -1,104 +1,120 @@
 """
-.phantom file format:
-[4B magic][2B version][2B flags][32B ephemeral_pubkey][32B biography_commitment]
-[4B nist_score float][12B nonce][8B payload_len][payload][biography_block][64B sig]
+.phantom v3 envelope format (generation-binding).
+
+Header (92 bytes):
+    [4B magic "PHN3"][2B version=3][2B flags]
+    [32B ephemeral_pub][32B salt = recipient transcript hash]
+    [12B nonce][8B payload_len]
+Body:
+    [payload_len  ciphertext]                         AES-256-GCM(session_key)
+    [4B sender_transcript_len][sender_transcript]     sender provenance (public)
+    [12B meta_nonce][4B meta_len][meta_ct]            AES-256-GCM({filename?})
+    [64B signature]                                   raw-scalar Ed25519
+
+Session key = HKDF-SHA256(ECDH(ephemeral, recipient_pk_enc), salt = recipient
+transcript hash). The salt binds every session to how the recipient's key was
+generated. The sender's transcript is verified by the recipient on decrypt.
 """
+import hashlib
 import struct
+
 import msgpack
-from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes, AuthenticationError
-from phantom.core.crypto.signatures import sign, verify
+
+from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes
 from phantom.core.protocol.handshake import ephemeral_ecdh, recipient_ecdh
-from phantom.core.protocol.verify import verify_biography, BiographyRejected
-from phantom.core.primes.biography import PrimeBiography
+from phantom.core.provenance.sign import raw_sign, raw_verify
+from phantom.core.provenance.transcript import (
+    serialize as serialize_transcript,
+    deserialize as deserialize_transcript,
+    verify_transcript,
+    transcript_hash,
+)
 
-MAGIC = b"\x50\x48\x41\x4E"
-VERSION = 1
+MAGIC = b"PHN3"
+VERSION = 3
+_HEADER_LEN = 4 + 4 + 32 + 32 + 12 + 8   # 92
 
 
-def _build_header(ephemeral_pub: bytes, bio_commitment: bytes, nist_score: float, nonce: bytes, payload_len: int) -> bytes:
+class NotRecipientError(Exception):
+    pass
+
+
+def _build_header(ephemeral_pub: bytes, salt: bytes, nonce: bytes, payload_len: int) -> bytes:
     return (
         MAGIC
         + struct.pack(">HH", VERSION, 0)
         + ephemeral_pub
-        + bio_commitment
-        + struct.pack(">f", nist_score)
+        + salt
         + nonce
         + struct.pack(">Q", payload_len)
     )
 
 
-def encrypt_file(
-    plaintext: bytes,
-    recipient_keypair,
-    sender_keypair,
-    original_filename: str = None,
-) -> bytes:
-    # Only recipient's public key and biography commitment are needed — no full biography required.
-    # The sender's biography is embedded in the file (proves sender entropy quality).
-    # The recipient's commitment acts as a KDF salt binding the session to their keypair.
-    recipient_commitment = recipient_keypair.biography.commitment
-    ephemeral_pub, session_key = ephemeral_ecdh(recipient_keypair.x25519_public_bytes, recipient_commitment)
+def encrypt_file(plaintext, recipient_keypair, sender_keypair, beacon, original_filename=None):
+    # Sender-side gate: refuse to encrypt to a key that fails generation binding.
+    verify_transcript(recipient_keypair.transcript, beacon)
+
+    salt = transcript_hash(recipient_keypair.transcript)
+    ephemeral_pub, session_key = ephemeral_ecdh(recipient_keypair.pk_enc, salt)
     nonce, ciphertext = encrypt_bytes(session_key, plaintext)
-    sender_bio = sender_keypair.biography
-    header = _build_header(ephemeral_pub, recipient_commitment, sender_bio.entropy_nist_score, nonce, len(ciphertext))
-    bio_payload = {"biography": sender_bio.serialize()}
-    if original_filename:
-        bio_payload["original_filename"] = original_filename
-    bio_block = msgpack.packb(bio_payload, use_bin_type=True)
-    bio_nonce, bio_ct = encrypt_bytes(session_key, bio_block)
-    enc_bio = bio_nonce + struct.pack(">Q", len(bio_ct)) + bio_ct
-    import hashlib
-    # AES-GCM tag (last 16B) commits to full ciphertext — sign tag not full CT
-    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + recipient_commitment).digest()
-    sig = sign(sender_keypair.ed25519_private, payload_to_sign)
-    return header + ciphertext + enc_bio + sig
+    header = _build_header(ephemeral_pub, salt, nonce, len(ciphertext))
+
+    sender_t = serialize_transcript(sender_keypair.transcript)
+    meta = msgpack.packb(
+        {"original_filename": original_filename} if original_filename else {},
+        use_bin_type=True,
+    )
+    meta_nonce, meta_ct = encrypt_bytes(session_key, meta)
+
+    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + salt).digest()
+    sig = raw_sign(sender_keypair.x_sig, sender_keypair.pk_sig, payload_to_sign)
+
+    return (
+        header
+        + ciphertext
+        + struct.pack(">I", len(sender_t)) + sender_t
+        + meta_nonce + struct.pack(">I", len(meta_ct)) + meta_ct
+        + sig
+    )
 
 
-def decrypt_file(
-    data: bytes,
-    recipient_keypair,
-    sender_pubkey_bytes: bytes,
-) -> bytes:
-    # Parse header
+def decrypt_file(data, recipient_keypair, expected_sender_pk_sig, beacon):
     off = 0
-    magic = data[off:off+4]; off += 4
-    if magic != MAGIC:
-        raise ValueError("Invalid PHANTOM magic bytes")
-    version, flags = struct.unpack(">HH", data[off:off+4]); off += 4
-    ephemeral_pub = data[off:off+32]; off += 32
-    bio_commitment = data[off:off+32]; off += 32
-    nist_score, = struct.unpack(">f", data[off:off+4]); off += 4
-    nonce = data[off:off+12]; off += 12
-    payload_len, = struct.unpack(">Q", data[off:off+8]); off += 8
+    if data[off:off + 4] != MAGIC:
+        raise ValueError("Invalid PHANTOM v3 magic bytes")
+    off += 4
+    version, flags = struct.unpack(">HH", data[off:off + 4]); off += 4
+    if version != VERSION:
+        raise ValueError(f"Unsupported envelope version {version}")
+    ephemeral_pub = data[off:off + 32]; off += 32
+    salt = data[off:off + 32]; off += 32
+    nonce = data[off:off + 12]; off += 12
+    payload_len, = struct.unpack(">Q", data[off:off + 8]); off += 8
 
-    ciphertext = data[off:off+payload_len]; off += payload_len
+    if salt != transcript_hash(recipient_keypair.transcript):
+        raise NotRecipientError("envelope not addressed to this keypair")
 
-    # Derive session key
-    session_key = recipient_ecdh(recipient_keypair.x25519_private, ephemeral_pub, bio_commitment)
+    ciphertext = data[off:off + payload_len]; off += payload_len
 
-    # Decrypt biography block
-    bio_nonce = data[off:off+12]; off += 12
-    bio_ct_len, = struct.unpack(">Q", data[off:off+8]); off += 8
-    bio_ct = data[off:off+bio_ct_len]; off += bio_ct_len
-    sig = data[off:off+64]
+    st_len, = struct.unpack(">I", data[off:off + 4]); off += 4
+    sender_t_bytes = data[off:off + st_len]; off += st_len
+    meta_nonce = data[off:off + 12]; off += 12
+    meta_len, = struct.unpack(">I", data[off:off + 4]); off += 4
+    meta_ct = data[off:off + meta_len]; off += meta_len
+    sig = data[off:off + 64]
 
-    bio_block = decrypt_bytes(session_key, bio_nonce, bio_ct)
-    bio_data = msgpack.unpackb(bio_block, raw=False)
-    biography = PrimeBiography.deserialize(bio_data["biography"])
-    original_filename = bio_data.get("original_filename")
+    sender_t = deserialize_transcript(sender_t_bytes)
 
-    # Verify sender's biography self-consistency BEFORE decryption of payload.
-    # biography.commitment is the sender's commitment; bio_commitment in the header
-    # is the recipient's commitment (used as KDF salt) — they are intentionally different.
-    verify_biography(biography, strict=False)
-
-    # Verify signature
-    import hashlib
-    header = data[:4+4+32+32+4+12+8]
-    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + bio_commitment).digest()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-    sender_pub = Ed25519PublicKey.from_public_bytes(sender_pubkey_bytes)
-    if not verify(sender_pub, payload_to_sign, sig):
+    # Verify sender identity and provenance BEFORE releasing plaintext.
+    if sender_t.pk_sig != expected_sender_pk_sig:
+        raise ValueError("sender identity key does not match expected")
+    header = data[:_HEADER_LEN]
+    payload_to_sign = hashlib.sha256(header + ciphertext[-16:] + salt).digest()
+    if not raw_verify(expected_sender_pk_sig, payload_to_sign, sig):
         raise ValueError("Signature verification failed")
+    verify_transcript(sender_t, beacon)
 
-    return decrypt_bytes(session_key, nonce, ciphertext), original_filename
+    session_key = recipient_ecdh(recipient_keypair.x_enc, ephemeral_pub, salt)
+    meta = msgpack.unpackb(decrypt_bytes(session_key, meta_nonce, meta_ct), raw=False)
+    plaintext = decrypt_bytes(session_key, nonce, ciphertext)
+    return plaintext, meta.get("original_filename")

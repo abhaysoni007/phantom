@@ -1,33 +1,14 @@
-from phantom.core.primes.biography import PrimeBiography
+"""
+Generation-binding verification gate.
 
-BIOGRAPHY_SCORE_THRESHOLD = 0.85
-BIOGRAPHY_SCORE_SOFT = 0.5
+Replaces the old NIST-score biography gate (which was unsound against
+kleptographic subversion — YY96/BPR14). Verification here is *recomputation*:
+the public keys are recomputed from the committed entropy commitments and the
+beacon, so acceptance is a cryptographic fact, not a statistical judgement.
+"""
+from phantom.core.provenance.transcript import (
+    verify_transcript,
+    TranscriptRejected,
+)
 
-
-class BiographyRejected(Exception):
-    pass
-
-
-def verify_biography(bio: PrimeBiography, strict: bool = True) -> float:
-    """
-    Verify biography commitment and compute quality score.
-    Raises BiographyRejected if commitment invalid or score below threshold.
-    Returns score [0,1].
-    """
-    if not bio.verify_commitment():
-        raise BiographyRejected("Biography commitment mismatch — possible forgery")
-    if bio.entropy_source != "os.urandom":
-        raise BiographyRejected(f"Untrusted entropy source: {bio.entropy_source}")
-    if not bio.lucas_passed:
-        raise BiographyRejected("Lucas primality test did not pass")
-    if not bio.fermat_passed:
-        raise BiographyRejected("Fermat test did not pass")
-
-    score = bio.entropy_nist_score
-    # strict=True (key generation): threshold 0.85
-    # strict=False (decryption): threshold 0.50
-    # Two-tier: generation enforces quality, decryption prevents legacy lockout
-    threshold = BIOGRAPHY_SCORE_THRESHOLD if strict else BIOGRAPHY_SCORE_SOFT
-    if score < threshold:
-        raise BiographyRejected(f"NIST entropy score {score:.4f} below threshold {threshold}")
-    return score
+__all__ = ["verify_transcript", "TranscriptRejected"]

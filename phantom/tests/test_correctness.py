@@ -13,6 +13,9 @@ from phantom.core.primes.generator import is_probable_prime
 from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes, encrypt_stream, decrypt_stream
 from phantom.core.crypto.keys import generate_keypair
 from phantom.core.protocol.envelope import encrypt_file, decrypt_file
+from phantom.core.provenance.beacon import FixtureBeacon
+
+_BEACON = FixtureBeacon(chain_id=b"phantom-correctness")
 
 # ── Carmichael numbers — composites that fool naive Fermat ──────────────────
 
@@ -134,19 +137,19 @@ def test_stream_chunk_reorder_detected():
 # ── Full .phantom file round-trip ───────────────────────────────────────────
 
 def test_full_phantom_file_roundtrip():
-    sender = generate_keypair(128)
-    recipient = generate_keypair(128)
+    sender = generate_keypair(_BEACON, 10, 12)
+    recipient = generate_keypair(_BEACON, 10, 12)
     plaintext = os.urandom(100_000)
-    phantom_bytes = encrypt_file(plaintext, recipient, sender)
-    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
+    phantom_bytes = encrypt_file(plaintext, recipient, sender, _BEACON)
+    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.pk_sig, _BEACON)
     assert recovered == plaintext
 
 
 def test_phantom_file_overhead_exists():
-    sender = generate_keypair(128)
-    recipient = generate_keypair(128)
+    sender = generate_keypair(_BEACON, 10, 12)
+    recipient = generate_keypair(_BEACON, 10, 12)
     plaintext = os.urandom(1_000)
-    phantom_bytes = encrypt_file(plaintext, recipient, sender)
+    phantom_bytes = encrypt_file(plaintext, recipient, sender, _BEACON)
     assert len(phantom_bytes) > len(plaintext)
 
 

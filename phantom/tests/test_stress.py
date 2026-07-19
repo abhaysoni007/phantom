@@ -13,6 +13,9 @@ from phantom.core.primes.lucas import is_lucas_prime
 from phantom.core.crypto.encrypt import encrypt_bytes, decrypt_bytes
 from phantom.core.crypto.keys import generate_keypair
 from phantom.core.protocol.envelope import encrypt_file, decrypt_file
+from phantom.core.provenance.beacon import FixtureBeacon
+
+_BEACON = FixtureBeacon(chain_id=b"phantom-stress")
 
 
 # ── Prime uniqueness stress ──────────────────────────────────────────────────
@@ -84,11 +87,11 @@ def test_concurrent_generation_no_state_corruption():
 @pytest.mark.slow
 @pytest.mark.stress
 def test_large_file_encrypt_decrypt_10mb():
-    sender = generate_keypair(128)
-    recipient = generate_keypair(128)
+    sender = generate_keypair(_BEACON, 10, 12)
+    recipient = generate_keypair(_BEACON, 10, 12)
     plaintext = os.urandom(10 * 1024 * 1024)
-    phantom_bytes = encrypt_file(plaintext, recipient, sender)
-    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.ed25519_public_bytes)
+    phantom_bytes = encrypt_file(plaintext, recipient, sender, _BEACON)
+    recovered, _ = decrypt_file(phantom_bytes, recipient, sender.pk_sig, _BEACON)
     assert recovered == plaintext
     assert len(phantom_bytes) > len(plaintext)
 
@@ -97,10 +100,10 @@ def test_large_file_encrypt_decrypt_10mb():
 
 @pytest.mark.stress
 def test_tamper_every_header_byte_detected():
-    sender = generate_keypair(64)
-    recipient = generate_keypair(64)
+    sender = generate_keypair(_BEACON, 10, 12)
+    recipient = generate_keypair(_BEACON, 10, 12)
     pt = os.urandom(256)
-    phantom_bytes = encrypt_file(pt, recipient, sender)
+    phantom_bytes = encrypt_file(pt, recipient, sender, _BEACON)
 
     fail_count = 0
     test_range = min(200, len(phantom_bytes))
@@ -108,7 +111,7 @@ def test_tamper_every_header_byte_detected():
         tampered = bytearray(phantom_bytes)
         tampered[i] ^= 0xFF
         try:
-            decrypt_file(bytes(tampered), recipient, sender.ed25519_public_bytes)
+            decrypt_file(bytes(tampered), recipient, sender.pk_sig, _BEACON)
             # Tamper went undetected — this is a failure
         except Exception:
             fail_count += 1
