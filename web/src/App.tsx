@@ -16,6 +16,10 @@ import {
   BookText,
   Terminal,
   CircleDot,
+  Timer,
+  HardDrive,
+  Scale,
+  ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +45,7 @@ import {
   NBOUND,
   INSTANCES,
   LAYERS,
+  METRICS,
   DEMO_LINES,
   CLI,
   FAQ,
@@ -62,7 +67,7 @@ const NAV = [
   ["Verify", "verify"],
   ["Security", "security"],
   ["Transform", "transform"],
-  ["Architecture", "architecture"],
+  ["Metrics", "metrics"],
   ["Demo", "demo"],
 ];
 
@@ -518,11 +523,97 @@ function Architecture() {
   );
 }
 
+function MetricRows({ rows }: { rows: string[][] }) {
+  return (
+    <div className="divide-y divide-border">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex items-center justify-between gap-4 py-2.5">
+          <span className="text-sm text-muted-foreground">{k}</span>
+          <span className={`font-mono text-sm ${v === "0 B" ? "text-verified font-medium" : ""}`}>
+            {v}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Metrics() {
+  return (
+    <section id="metrics" className="border-b border-border">
+      <div className="container py-24">
+        <SectionLabel n="07">Metrics</SectionLabel>
+        <div className="max-w-2xl">
+          <h2 className="font-display text-3xl font-medium leading-tight tracking-tight md:text-4xl">
+            Fast to verify. Every guarantee, priced.
+          </h2>
+          <p className="mt-4 leading-relaxed text-muted-foreground">
+            Measured on the pure-Python reference implementation, single core. Verification is
+            two scalar multiplications — no prover, no proof to ship.
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-border bg-card p-6">
+            <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+              <Timer className="size-4 text-primary" /> Time
+            </div>
+            <MetricRows rows={METRICS.time} />
+          </div>
+          <div className="rounded-xl border border-border bg-card p-6">
+            <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+              <HardDrive className="size-4 text-primary" /> Space &amp; memory
+            </div>
+            <MetricRows rows={METRICS.space} />
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-border bg-card p-6">
+            <div className="mb-4 flex items-center gap-2 text-sm font-medium">
+              <ShieldCheck className="size-4 text-primary" /> Security levels
+            </div>
+            <div className="divide-y divide-border">
+              {METRICS.security.map(([k, prim, lvl]) => (
+                <div key={k} className="flex items-center justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{k}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{prim}</div>
+                  </div>
+                  <Badge variant="verified" className="shrink-0 font-mono">
+                    {lvl}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-6">
+            <div className="mb-4 flex items-center gap-2 text-sm font-medium">
+              <Scale className="size-4 text-primary" /> Tradeoffs
+            </div>
+            <div className="space-y-4">
+              {METRICS.tradeoffs.map(([k, v]) => (
+                <div key={k} className="flex gap-3">
+                  <ArrowLeftRight className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <p className="text-sm leading-relaxed">
+                    <span className="font-medium text-foreground">{k}</span>{" "}
+                    <span className="text-muted-foreground">— {v}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Demo() {
   return (
     <section id="demo" className="border-b border-border">
       <div className="container py-24">
-        <SectionLabel n="07">In practice</SectionLabel>
+        <SectionLabel n="08">In practice</SectionLabel>
         <div className="grid gap-10 md:grid-cols-2 md:items-start">
           <div>
             <h2 className="font-display text-3xl font-medium leading-tight tracking-tight md:text-4xl">
@@ -631,7 +722,7 @@ function Faq() {
     <section className="border-b border-border bg-paper/40">
       <div className="container grid gap-12 py-24 md:grid-cols-[0.7fr_1.3fr]">
         <div>
-          <SectionLabel n="08">Questions</SectionLabel>
+          <SectionLabel n="09">Questions</SectionLabel>
           <h2 className="font-display text-3xl font-medium leading-tight tracking-tight md:text-4xl">
             What a reviewer asks first.
           </h2>
@@ -707,6 +798,7 @@ export default function App() {
         <Steering />
         <Transform />
         <Architecture />
+        <Metrics />
         <Demo />
         <Faq />
       </main>

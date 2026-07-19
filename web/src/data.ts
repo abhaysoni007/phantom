@@ -149,6 +149,40 @@ $ phantom decrypt report.pdf.phantom \\
     --key bob.phantom-key --sender-pub ef025ba4…
   Decrypted -> report.pdf`;
 
+export const METRICS = {
+  time: [
+    ["Key generation", "5.2 ms"],
+    ["Verify (recompute)", "3.4 ms"],
+    ["Sign / verify", "2.4 / 4.7 ms"],
+    ["Ephemeral ECDH", "2.7 ms"],
+    ["Encrypt + decrypt · 1 MB", "17.7 ms"],
+    ["AES-256-GCM throughput", "1.6 GB/s"],
+    ["Beacon BLS verify", "338 ms · cached / round"],
+  ],
+  space: [
+    ["Public key", "32 B"],
+    ["Transcript", "259 B"],
+    ["KDF salt (transcript hash)", "32 B"],
+    ["Proof", "0 B"],
+    ["Envelope overhead", "468 B"],
+    ["Key file", "482 B"],
+    ["Peak working set", "~3 KB"],
+  ],
+  security: [
+    ["Confidentiality", "AES-256-GCM", "256-bit"],
+    ["Key agreement / signatures", "Curve25519 · ECDLP", "~128-bit"],
+    ["Commitment & KDF salt", "SHA3-256", "256-bit preimage"],
+    ["Beacon unforgeability", "BLS12-381", "~128-bit"],
+    ["Derivation soundness", "recomputation", "perfect"],
+  ],
+  tradeoffs: [
+    ["Zero proof bytes", "needs an algebraic recompute map — lattice KEMs bind only transitively"],
+    ["Beacon verify 338 ms", "amortized: one round serves unlimited keys, cached after first check"],
+    ["Pure-Python curve", "not constant-time; production routes DH via libsodium"],
+    ["Single-operator log", "simple & auditable today; distributed / Merkle removes the trust"],
+  ],
+};
+
 export const FAQ = [
   {
     q: "How is this different from a key-generation certificate?",

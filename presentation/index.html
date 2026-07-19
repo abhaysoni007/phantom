@@ -98,6 +98,15 @@ ul.clean li b{color:var(--ink);font-weight:600}
 .links a:hover{border-color:var(--primary)}
 .foot{position:absolute;left:6.2%;bottom:4%;font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.8vw,11px);color:var(--faint);letter-spacing:.08em}
 
+.chartbox{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
+.chartbox .ct{font-size:clamp(11px,1.05vw,14px);font-weight:600;color:var(--ink);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.hm{display:grid;gap:4px}
+.hm .h{font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.82vw,12px);color:var(--faint);text-align:center;align-self:end;padding-bottom:2px}
+.hm .rl{font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.82vw,12px);color:var(--muted);text-align:right;align-self:center;padding-right:6px}
+.hm .c{border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.85vw,12px);font-weight:600;padding:10px 4px}
+.hm .corner{}
+.legend{display:flex;align-items:center;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:clamp(9px,.85vw,12px);color:var(--faint);margin-top:6px}
+.legbar{height:9px;width:120px;border-radius:5px;background:linear-gradient(90deg,#EEF0FB,#4338CA,#1E1B4B)}
 .progress{position:fixed;top:0;left:0;height:3px;background:var(--primary);transition:width .3s;z-index:1000}
 .nav{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;z-index:1000}
 .nav button{background:var(--card);border:1px solid var(--border);color:var(--ink);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1;transition:.2s}
@@ -302,6 +311,28 @@ ul.clean li b{color:var(--ink);font-weight:600}
   <div class="foot">PHANTOM · Generation-Binding Encryption</div>
 </section>
 
+<!-- 12b · HEATMAP -->
+<section class="slide">
+  <div class="cols t animate" style="gap:36px">
+    <div class="stack">
+      <div class="kicker">10 <span class="dim">Evaluation · steering surface</span></div>
+      <h2>The steering success surface.</h2>
+      <p class="lead">Probability of landing a key in a weak set: <span class="mono">P = 1 − (1 − |S|)ᴺ</span>, over the grinding budget <span class="mono">N</span> and the target-set size <span class="mono">|S| = 2⁻ᵏ</span>.</p>
+      <ul class="clean" style="max-width:44ch">
+        <li>The <b>beacon</b> fixes the columns — you cannot aim at a target set before it is revealed.</li>
+        <li>The <b>log</b> caps the rows — <code>N ≤ N_MAX = 4</code> per identity.</li>
+        <li>Only the low-<code>N</code>, large-<code>|S|</code> corner is reachable — and every attempt is public.</li>
+      </ul>
+      <div class="legend">P(hit) &nbsp;low<span class="legbar"></span>high</div>
+    </div>
+    <div class="chartbox">
+      <div class="ct">Hit probability · N × target size</div>
+      <div id="heatmap" class="hm"></div>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
 <!-- 13 · REGISTRATION LOG -->
 <section class="slide">
   <div class="cols t animate">
@@ -398,10 +429,86 @@ ul.clean li b{color:var(--ink);font-weight:600}
   <div class="foot">PHANTOM · Generation-Binding Encryption</div>
 </section>
 
-<!-- 19 · RELATED WORK -->
+<!-- 19 · PERFORMANCE & FOOTPRINT -->
 <section class="slide">
   <div class="animate stack">
-    <div class="kicker">17 <span class="dim">Positioning</span></div>
+    <div class="kicker">17 <span class="dim">Metrics · performance &amp; footprint</span></div>
+    <h2 class="wide">Fast to verify. Almost nothing to carry.</h2>
+    <div class="cols t" style="margin-top:8px;gap:32px">
+      <table class="scope" style="font-size:clamp(11px,1.12vw,15px)">
+        <tr><td>Key generation</td><td class="mono">5.2 ms</td></tr>
+        <tr><td>Verify (recompute)</td><td class="mono">3.4 ms</td></tr>
+        <tr><td>Sign / verify</td><td class="mono">2.4 / 4.7 ms</td></tr>
+        <tr><td>Ephemeral ECDH</td><td class="mono">2.7 ms</td></tr>
+        <tr><td>Encrypt + decrypt · 1 MB</td><td class="mono">17.7 ms</td></tr>
+        <tr><td>AES-256-GCM throughput</td><td class="mono">1.6 GB/s</td></tr>
+        <tr><td>Beacon BLS verify</td><td class="mono">338 ms · once / round, cached</td></tr>
+      </table>
+      <table class="scope" style="font-size:clamp(11px,1.12vw,15px)">
+        <tr><td>Public key</td><td class="mono">32 B</td></tr>
+        <tr><td>Transcript</td><td class="mono">259 B</td></tr>
+        <tr><td>KDF salt (transcript hash)</td><td class="mono">32 B</td></tr>
+        <tr><td>Proof</td><td class="mono y">0 B</td></tr>
+        <tr><td>Envelope overhead</td><td class="mono">468 B</td></tr>
+        <tr><td>Key file</td><td class="mono">482 B</td></tr>
+        <tr><td>Peak working set · keygen+verify</td><td class="mono">~3 KB</td></tr>
+      </table>
+    </div>
+    <p class="cap" style="margin-top:2px">Measured · pure-Python reference implementation · single core. Verification is two scalar multiplications — no prover, no proof to ship.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 19b · COST VISUALIZED -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">17 <span class="dim">Metrics · cost, visualized</span></div>
+    <h2 class="wide">Where the milliseconds and bytes go.</h2>
+    <div class="cols t" style="gap:28px;margin-top:8px">
+      <div class="chartbox">
+        <div class="ct">Operation latency · ms (pure-Python reference)</div>
+        <div style="height:clamp(200px,32vh,300px)"><canvas id="latchart"></canvas></div>
+      </div>
+      <div class="chartbox">
+        <div class="ct">Envelope overhead · 468 bytes</div>
+        <div style="height:clamp(200px,32vh,300px)"><canvas id="envchart"></canvas></div>
+      </div>
+    </div>
+    <p class="cap" style="margin-top:2px">Verification and DH are single-digit milliseconds; the fixed per-file overhead is dominated by the public derivation transcript — the evidence that makes the key checkable.</p>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 20 · SECURITY & TRADEOFFS -->
+<section class="slide">
+  <div class="cols t animate">
+    <div class="stack">
+      <div class="kicker">18 <span class="dim">Metrics · security &amp; tradeoffs</span></div>
+      <h2>Every guarantee, priced.</h2>
+      <table class="scope" style="font-size:clamp(11px,1.1vw,15px)">
+        <tr><td>Confidentiality</td><td>AES-256-GCM · <span class="y">256-bit</span></td></tr>
+        <tr><td>Key agreement / signatures</td><td>Curve25519, ECDLP · <span class="y">~128-bit</span></td></tr>
+        <tr><td>Commitment &amp; KDF salt</td><td>SHA3-256 · <span class="y">256-bit preimage</span></td></tr>
+        <tr><td>Beacon unforgeability</td><td>BLS12-381 · <span class="y">~128-bit</span></td></tr>
+        <tr><td>Derivation soundness</td><td>recomputation · <span class="y">perfect, no assumption</span></td></tr>
+      </table>
+    </div>
+    <div class="stack">
+      <ul class="clean" style="max-width:46ch">
+        <li><b>Zero proof bytes</b> ⇄ needs an algebraic recompute map — lattice KEMs bind only transitively.</li>
+        <li><b>Beacon verify 338 ms</b> ⇄ amortized: one round serves unlimited keys, result cached after first check.</li>
+        <li><b>Pure-Python curve</b> ⇄ not constant-time; production routes DH via libsodium. (P-256 reference path 92 ms is an unoptimized-impl artifact, not fundamental.)</li>
+        <li><b>Single-operator log</b> ⇄ simple &amp; auditable today; distributed / Merkle inclusion removes the trust — future work.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot">PHANTOM · Generation-Binding Encryption</div>
+</section>
+
+<!-- 21 · RELATED WORK -->
+<section class="slide">
+  <div class="animate stack">
+    <div class="kicker">19 <span class="dim">Positioning</span></div>
     <h2 class="wide">Where it sits, and the delta.</h2>
     <table class="scope" style="font-size:clamp(11px,1.15vw,15px)">
       <tr><td>Juels–Guajardo '02 · Goldberg '19</td><td>Verifiable keygen randomness — as an <em>out-of-band certificate</em>. PHANTOM consumes it as a live KDF salt, enforced in-protocol.</td></tr>
@@ -416,7 +523,7 @@ ul.clean li b{color:var(--ink);font-weight:600}
 <!-- 20 · LIMITATIONS -->
 <section class="slide">
   <div class="animate stack">
-    <div class="kicker">18 <span class="dim">Limitations &amp; future work</span></div>
+    <div class="kicker">20 <span class="dim">Limitations &amp; future work</span></div>
     <h2 class="wide">Honest open problems.</h2>
     <ul class="clean" style="max-width:80ch;margin-top:6px">
       <li><b>Proofs are rigorous sketches</b>, not machine-checked. Full game-based proofs of Properties I–III are for external review.</li>
@@ -431,7 +538,7 @@ ul.clean li b{color:var(--ink);font-weight:600}
 <!-- 21 · CONCLUSION -->
 <section class="slide center">
   <div class="animate">
-    <div class="kicker" style="justify-content:center">19 <span class="dim">Conclusion</span></div>
+    <div class="kicker" style="justify-content:center">21 <span class="dim">Conclusion</span></div>
     <h2 style="max-width:26ch;font-size:clamp(28px,4.4vw,58px);margin:0 auto">Subversion made evident, attributable — and refused.</h2>
     <p class="lead" style="margin:26px auto 0;max-width:60ch">We made key generation verifiable by recomputation — zero proof bytes — and wired the evidence into every encryption. A subverted generator doesn't get detected. It gets refused.</p>
     <div class="links" style="justify-content:center;margin-top:34px">
@@ -454,7 +561,7 @@ ul.clean li b{color:var(--ink);font-weight:600}
 <script>
 let cur=1;const slides=document.querySelectorAll('.slide');const tot=slides.length;
 document.getElementById('tot').textContent=tot;
-let chartDone=false;
+const drawn={};
 function show(n){
   cur=Math.max(1,Math.min(tot,n));
   slides.forEach((s,i)=>s.classList.toggle('active',i===cur-1));
@@ -463,7 +570,7 @@ function show(n){
   // re-trigger entrance animation
   const a=slides[cur-1].querySelector('.animate');
   if(a){a.querySelectorAll('*').forEach(el=>{el.style.animation='none';el.offsetHeight;el.style.animation=''});}
-  if(cur===12&&!chartDone){drawChart();chartDone=true;}
+  drawActiveCharts();
 }
 function next(){show(cur+1)}function prev(){show(cur-1)}
 document.addEventListener('keydown',e=>{
@@ -471,22 +578,56 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'){e.preventDefault();prev()}
 });
 document.addEventListener('click',e=>{if(!e.target.closest('.nav')&&!e.target.closest('a'))next()});
-function drawChart(){
-  new Chart(document.getElementById('nchart'),{
-    type:'bar',
-    data:{labels:['N = 1','N = 2','N = 4','N = 8'],
-      datasets:[
-        {label:'measured',data:[0.062,0.128,0.225,0.403],backgroundColor:'#4338CA',borderRadius:5,barPercentage:.62,categoryPercentage:.7},
-        {label:'predicted',data:[0.062,0.121,0.228,0.403],backgroundColor:'#C7C9F0',borderRadius:5,barPercentage:.62,categoryPercentage:.7}
-      ]},
+const MONO={family:'IBM Plex Mono',size:11}, SANS={family:'IBM Plex Sans',size:12};
+const charts={
+  nchart:el=>new Chart(el,{type:'bar',
+    data:{labels:['N = 1','N = 2','N = 4','N = 8'],datasets:[
+      {label:'measured',data:[0.062,0.128,0.225,0.403],backgroundColor:'#4338CA',borderRadius:5,barPercentage:.62,categoryPercentage:.7},
+      {label:'predicted',data:[0.062,0.121,0.228,0.403],backgroundColor:'#C7C9F0',borderRadius:5,barPercentage:.62,categoryPercentage:.7}]},
     options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{position:'top',align:'end',labels:{color:'#63636e',font:{family:'IBM Plex Sans',size:12},boxWidth:12,boxHeight:12,usePointStyle:true,pointStyle:'circle'}}},
-      scales:{
-        x:{grid:{display:false},ticks:{color:'#63636e',font:{family:'IBM Plex Mono',size:12}}},
-        y:{beginAtZero:true,max:0.45,grid:{color:'#EDEDF1'},ticks:{color:'#8b8b94',font:{family:'IBM Plex Mono',size:11}}}
-      }}
+      plugins:{legend:{position:'top',align:'end',labels:{color:'#63636e',font:SANS,boxWidth:12,boxHeight:12,usePointStyle:true,pointStyle:'circle'}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#63636e',font:MONO}},y:{beginAtZero:true,max:0.45,grid:{color:'#EDEDF1'},ticks:{color:'#8b8b94',font:MONO}}}}}),
+  latchart:el=>new Chart(el,{type:'bar',
+    data:{labels:['Keygen','Verify','Sign','Verify sig','ECDH','Enc+Dec · 1 MB'],datasets:[
+      {data:[5.2,3.4,2.4,4.7,2.7,17.7],backgroundColor:'#4338CA',borderRadius:5,barPercentage:.72}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'#EDEDF1'},ticks:{color:'#8b8b94',font:MONO}},y:{grid:{display:false},ticks:{color:'#63636e',font:SANS}}}}}),
+  envchart:el=>new Chart(el,{type:'doughnut',
+    data:{labels:['Transcript · 259 B','Header · 92 B','Signature · 64 B','Framing + meta · 53 B'],datasets:[
+      {data:[259,92,64,53],backgroundColor:['#4338CA','#6D64D6','#A39CE6','#D8D4F3'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+      plugins:{legend:{position:'right',labels:{color:'#63636e',font:{family:'IBM Plex Sans',size:11},boxWidth:10,boxHeight:10,usePointStyle:true,pointStyle:'circle'}}}}})
+};
+function drawActiveCharts(){
+  slides[cur-1].querySelectorAll('canvas').forEach(cv=>{
+    if(!drawn[cv.id]&&charts[cv.id]){charts[cv.id](cv);drawn[cv.id]=true;}
   });
 }
+function hmColor(p){
+  const stops=[[0,[238,240,251]],[.5,[67,56,202]],[1,[30,27,75]]];
+  const t=Math.min(1,p/0.9);let a=stops[0],b=stops[1];
+  for(let i=0;i<stops.length-1;i++){if(t>=stops[i][0]&&t<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;}}
+  const f=(t-a[0])/(b[0]-a[0]);
+  const c=a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*f));
+  return 'rgb('+c.join(',')+')';
+}
+function buildHeatmap(){
+  const el=document.getElementById('heatmap');if(!el)return;
+  const Ns=[1,2,4,8,16,32],Ks=[4,8,12,16,20];
+  el.style.gridTemplateColumns='auto repeat('+Ks.length+',1fr)';
+  const sup=k=>String(k).split('').map(d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]).join('');
+  let h='<div class="h corner">|S|→</div>';
+  Ks.forEach(k=>h+='<div class="h">2⁻'+sup(k)+'</div>');
+  Ns.forEach(N=>{
+    h+='<div class="rl">N='+N+'</div>';
+    Ks.forEach(k=>{const p=1-Math.pow(1-Math.pow(2,-k),N);
+      const txt=p>=0.1?p.toFixed(2):(p<0.001?'~0':p.toFixed(3));
+      h+='<div class="c" style="background:'+hmColor(p)+';color:'+(p>0.32?'#fff':'#5b5b66')+'">'+txt+'</div>';});
+  });
+  el.innerHTML=h;
+}
+buildHeatmap();
 show(1);
 </script>
 </body>
